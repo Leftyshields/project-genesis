@@ -103,7 +103,7 @@ You can also run individual step commands. To switch an existing interactive run
 
 The orchestrator tracks step completion and validates required artifacts. Autonomous runs can fix straightforward review findings and retry certain tests, but they cannot reliably validate all business logic or security assumptions. For a completed issue, start a fresh run rather than carrying over its completed step state.
 
-Optional follow-ups include `/security_scan`, `/peer_review`, `/reflection`, and `/project_wrap_up`. See the [workflow reference](.cursor/commands/workflow.md) for when to use each.
+Optional follow-ups include `/security_scan` (evidence-based pass; updates `.ai/context/threat_model.md` and `last_security_scan.md`), `/peer_review`, `/reflection`, and `/project_wrap_up`. See the [workflow reference](.cursor/commands/workflow.md) for when to use each.
 
 ## What the workflow produces
 
