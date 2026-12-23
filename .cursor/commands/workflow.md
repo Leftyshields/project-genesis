@@ -255,7 +255,7 @@ For smaller changes or bug fixes:
 - [GitHub Pages checklist](docs/GITHUB_PAGES_CHECKLIST.md)
 - [Product vs genome mission](docs/PRODUCT_VS_GENOME_MISSION.md)
 - [Instantiated app feedback log](docs/INSTANTIATED_APP_FEEDBACK.md)
-- [Active lessons](docs/LESSONS.md) — capped one-liners agents read during planning and execution
+- [Active lessons](docs/LESSONS.md): capped one-liners agents read during planning and execution
 - [Blueprint](docs/BLUEPRINT.md) — Genesis framework architecture
 - [Decision-Context Map](docs/DECISION_CONTEXT_MAP.md) — pointer; catalog + `ux-laws` skill under `.cursor/skills/ux-laws/`
 

@@ -43,7 +43,7 @@ Single reviewer applies the synthesizer criteria from pstack reflect (durability
 Before adopting an **Accepted** row that would edit a file under `.cursor/commands/` or a shipped template (`docs/ARCHITECTURE_TEMPLATE.md`, `docs/DEV_RUNBOOK_TEMPLATE.md`, `docs/GITHUB_PAGES_CHECKLIST.md`), run a lightweight comparison. Ordinary doc fixes (README, `docs/WORKFLOW_COURSE.md`, closure docs, and similar) do **not** require this check.
 
 1. Pick one real past Genesis task that hit the problem (for example from `docs/CLOSURE_EPH-20260702-AL01.md`, `docs/CLOSURE_EPH-20260902-DCM1.md`, or an entry in `docs/INSTANTIATED_APP_FEEDBACK.md`).
-2. Re-run the relevant step **twice** in a scratch copy or mental replay: once with the **current** command text, once with the **proposed** tweak.
+2. Re-run the relevant step **twice** in a scratch copy: once with the **current** command text, once with the **proposed** tweak.
 3. Compare outputs against what went wrong the first time.
 4. Record a **Side-by-side check** table in `.ai/context/reflection_<ISSUE_ID>.md`:
 
