@@ -204,3 +204,4 @@ This repo **is** Genesis upstream, so Path A and Path B are the same change set.
 
 1. **App repo (Path A):** Append a dated section above; update `docs/CLOSURE_<ISSUE_ID>.md` and workflow commands as needed; open PR or push.
 2. **Genesis (Path B):** When templates should change, open a PR here updating `.cursor/commands/` and `docs/`; link the app-repo feedback entry and add a **Changes incorporated into Genesis** line with the PR branch name.
+3. **Active lessons:** After approval, add or update concise rows in [LESSONS.md](LESSONS.md) (keep each section near its cap); leave the dated narrative in this file.

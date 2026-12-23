@@ -64,10 +64,13 @@ Use **replace/merge** intentionally: replace stale sections; merge new rows into
 When `run_config.json` has `mode: "autonomous"` and `--reflect` was set at run start:
 
 - Run automatically after postmortem completes
-- Apply doc updates in the same session
-- Log all touched files in `reflection_<ISSUE_ID>.md`
+- Write `reflection_<ISSUE_ID>.md` with Accepted, Rejected, Backlog, and any **Side-by-side check** table for command or template proposals
+- **Do not** edit repo files for Accepted rows until explicit human approval (same rule as interactive mode)
+- After approval, apply only the approved rows; log touched files in `reflection_<ISSUE_ID>.md`
 
 Do **not** skip postmortem; reflection builds on its closure outputs.
+
+Command or template changes from Accepted rows require the side-by-side check in [reflect-learnings](../skills/reflect-learnings/SKILL.md) before you ask for approval.
 
 ---
 

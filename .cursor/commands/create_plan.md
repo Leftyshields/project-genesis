@@ -10,6 +10,8 @@ Follow [`.cursor/skills/design-twice/SKILL.md`](../skills/design-twice/SKILL.md)
 
 For scope and sequencing, follow [`.cursor/skills/engineering-principles/SKILL.md`](../skills/engineering-principles/SKILL.md) section 2 (subtract before you add) unless ux-laws section 8 already governs the cut.
 
+Check [docs/LESSONS.md](../../docs/LESSONS.md) (especially **General agent habits**) for recurring planning and verification pitfalls from past runs.
+
 ## UX laws — strategy heuristics only
 
 Follow [`.cursor/skills/ux-laws/SKILL.md`](../skills/ux-laws/SKILL.md). For scope, prioritization, and pacing, read **section 8 only** of `references/decision-context-map.md` (Occam's, Pareto, Parkinson's — **scope, not pixels**). If a cut would push work onto the user, also read Tesler's (section 7) and that conflict pair in section 9.

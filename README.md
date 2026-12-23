@@ -203,6 +203,7 @@ sh scripts/verify-genesis.sh
 | [Workflow reference](.cursor/commands/workflow.md) | Step-by-step commands, gates, and common mistakes |
 | [Run orchestrator](.cursor/commands/genesis_run.md) | Interactive and autonomous execution behavior |
 | [Workflow Course](docs/WORKFLOW_COURSE.md) | Examples and anti-patterns |
+| [Active lessons](docs/LESSONS.md) | Capped postmortem one-liners (habits vs project quirks) |
 | [Framework blueprint](docs/BLUEPRINT.md) | Architecture and design model |
 | [Runtime API](lib/README.md) | Genome loading and execution |
 | [UX laws skill](.cursor/skills/ux-laws/SKILL.md) | Contextual UX guidance |
