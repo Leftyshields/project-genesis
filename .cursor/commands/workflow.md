@@ -2,7 +2,7 @@
 
 This document outlines the recommended workflow for building features in a **Genesis-instantiated application** (your product repo). It is copied from [Project Genesis](https://github.com/Leftyshields/project-genesis) via `instantiate.sh` — **customize** backend paths and doc links for your stack after instantiating.
 
-See also: [Product vs genome mission](docs/PRODUCT_VS_GENOME_MISSION.md).
+See also: [Product vs genome mission](docs/PRODUCT_VS_GENOME_MISSION.md). Skim [Active lessons](docs/LESSONS.md) for capped postmortem reminders (general habits vs project quirks).
 
 ---
 
@@ -255,6 +255,7 @@ For smaller changes or bug fixes:
 - [GitHub Pages checklist](docs/GITHUB_PAGES_CHECKLIST.md)
 - [Product vs genome mission](docs/PRODUCT_VS_GENOME_MISSION.md)
 - [Instantiated app feedback log](docs/INSTANTIATED_APP_FEEDBACK.md)
+- [Active lessons](docs/LESSONS.md) — capped one-liners agents read during planning and execution
 - [Blueprint](docs/BLUEPRINT.md) — Genesis framework architecture
 - [Decision-Context Map](docs/DECISION_CONTEXT_MAP.md) — pointer; catalog + `ux-laws` skill under `.cursor/skills/ux-laws/`
 
