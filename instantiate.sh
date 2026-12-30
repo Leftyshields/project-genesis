@@ -96,7 +96,7 @@ if [ ! -d "$TARGET" ]; then
   mkdir "$TARGET"
 fi
 
-# Copy: prefer rsync (easier excludes), else cp then remove excludes
+# Copy: prefer rsync (easier excludes), else cp while skipping excluded names
 if command -v rsync >/dev/null 2>&1; then
   rsync -a \
     --exclude='.git' \
@@ -129,12 +129,7 @@ else
           cp -r "$docitem" "$TARGET/docs/" 2>/dev/null || true
         done
       else
-        case "$name" in
-          .git|.logs|.ai|node_modules) continue ;;
-        esac
-        case "$name" in
-          .tmp-*) continue ;;
-        esac
+        [ "$name" = "node_modules" ] && continue
         cp -r "$item" "$TARGET/" 2>/dev/null || true
       fi
     done
@@ -144,9 +139,7 @@ else
       [ "$name" = "." ] && continue
       [ "$name" = ".." ] && continue
       case "$name" in
-        .git|.logs|.ai|node_modules) continue ;;
-      esac
-      case "$name" in
+        .git|.logs|.ai) continue ;;
         .tmp-*) continue ;;
       esac
       cp -r "$f" "$TARGET/"
