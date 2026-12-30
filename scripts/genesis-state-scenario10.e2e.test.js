@@ -100,7 +100,16 @@ test('scenario 10 epic two stories dependency and artifact isolation via CLI', (
     const issueA = 'EPH-STORY-A';
     for (const step of STEP_ORDER) {
       let art;
-      if (step === 'qa') {
+      if (step === 'postmortem') {
+        art = writeScopedArtifact(root, 'wi_story_a', step, issueA);
+        const closureRel = `.ai/context/genesis/runs/wi_story_a/artifacts/closure_${issueA}.md`;
+        fs.writeFileSync(
+          path.join(root, closureRel),
+          `# Closure ${issueA}\n\nStory A shipped for epic test.\n`,
+          'utf-8'
+        );
+        art = `${art},${closureRel}`;
+      } else if (step === 'qa') {
         fs.writeFileSync(
           path.join(root, 'package.json'),
           JSON.stringify({

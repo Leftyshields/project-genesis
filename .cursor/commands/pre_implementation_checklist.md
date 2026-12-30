@@ -152,4 +152,4 @@ On completion, write `node scripts/genesis-state.js artifact-path pre_implementa
 
 If `run_config.json` has `mode: "autonomous"`: auto-verify items from context files; run `step-complete pre_implementation_checklist`; **immediately** continue with `/execute_plan` logic in the same session.
 
-**Mid-run `--autonomous`:** If the user message includes `--autonomous`, run `npm run genesis:run -- init --autonomous`, then continue remaining steps per [genesis_run.md](genesis_run.md) Agent behavior §1.
+**Mid-run `--autonomous`:** When project governance is **not** engaged (`node scripts/genesis-state.js status` shows `governance_engaged: false`), run `npm run genesis:run -- init --autonomous` and continue per [genesis_run.md](genesis_run.md). When governance **is** engaged, never call `genesis-run init` directly; use `node scripts/genesis-state.js start-story <work_item_id> --mode autonomous` (or `clear-halt` then `start-story` to resume a halted run).

@@ -17,12 +17,19 @@ Master entry for the nine-step Genesis pipeline. Initializes run state via `scri
 | Neither (new `/genesis_run` only) | **ask user** (see §1b) — do not `init` until answered |
 | Neither (mid-run step command) | keep current `run_config.json` mode |
 
-**Mid-run `--autonomous` takeover (any step):** If the user adds `--autonomous` to **any** step command (`/explore --autonomous`, `/execute_plan --autonomous`, "continue --autonomous", etc.):
+**Mid-run `--autonomous` takeover (any step):** If the user adds `--autonomous` to a step command, check `node scripts/genesis-state.js status` first. When `governance_engaged` is **false**, use legacy takeover (`/explore --autonomous`, etc.):
 
 1. `npm run genesis:run -- init --autonomous` — upgrades interactive → autonomous; **preserves** completed `steps`.
 2. `npm run genesis:run -- status` — read `steps` and `expectedNextStep`; continue from the **next incomplete** step.
 3. Run that step and **all remaining steps** autonomously in this session (no pause prompts).
 4. Do **not** restart from capture unless no run exists.
+
+When `governance_engaged` is **true**:
+
+1. Never call `genesis-run init` without `start-story` / `start-one-off` authorization.
+2. Use `node scripts/genesis-state.js start-story <work_item_id> --mode autonomous` for autonomous takeover.
+3. If the run is halted, `node scripts/genesis-state.js clear-halt <work_item_id>` then `start-story` to resume.
+4. After failed QA (`final_passed: false` in scoped `test_results.json`), continue to postmortem with closure artifacts; delivery remains failed for dependencies.
 
 ### 1b. Mode unclear — ask immediately (before `init`) — `/genesis_run` entry only
 
@@ -137,7 +144,7 @@ That start path calls `genesis-run init` with authorization, sets the active wor
 
 If `last_capture.md` exists, `issue_id` is copied from its `# Issue ID` header.
 
-**Re-init:** Same mode updates `issue_id` and `--reflect`. **Mid-run takeover:** `init --autonomous` upgrades interactive runs (preserves `steps`). Delete `run_config.json` to start fresh.
+**Re-init:** Same mode updates `issue_id` and `--reflect`. **Mid-run takeover (legacy only):** `init --autonomous` upgrades interactive runs (preserves `steps`). Under governance, use `start-story --mode autonomous` or `clear-halt` then resume instead of bare `init`. Delete legacy `run_config.json` to start fresh when not governed.
 
 **New issue after a completed run:** If `last_capture.md` has a **different** Issue ID than `run_config.json`, or the prior issue already has a closure doc and all nine steps are complete, **delete** `run_config.json` then `init`. Do not preserve completed steps from a closed issue — `expectedNextStep` will be empty and later `step-complete` calls will fail.
 

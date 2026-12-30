@@ -58,7 +58,7 @@ If `run_config.json` has `reflect: true`, **immediately** continue with `/reflec
 
 If `mode` is `autonomous`, this is the final mandatory step — summarize the full run; do not ask the user to confirm or run another command.
 
-**Mid-run `--autonomous`:** If the user message includes `--autonomous`, run `npm run genesis:run -- init --autonomous`, then continue remaining steps per [genesis_run.md](genesis_run.md) Agent behavior §1.
+**Mid-run `--autonomous`:** When project governance is **not** engaged (`node scripts/genesis-state.js status` shows `governance_engaged: false`), run `npm run genesis:run -- init --autonomous` and continue per [genesis_run.md](genesis_run.md). When governance **is** engaged, never call `genesis-run init` directly; use `node scripts/genesis-state.js start-story <work_item_id> --mode autonomous` (or `clear-halt` then `start-story` to resume a halted run).
 
 ---
 

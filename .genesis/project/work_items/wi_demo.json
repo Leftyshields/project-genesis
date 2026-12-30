@@ -1,0 +1,15 @@
+{
+  "schema_version": "1.0.0",
+  "work_item_id": "wi_demo",
+  "work_item_type": "story",
+  "capture_issue_id": "EPH-DEMO",
+  "epic_id": null,
+  "phase_id": null,
+  "status": "draft",
+  "workflow_position": "none",
+  "execution_mode": "interactive",
+  "depends_on": [],
+  "steps_completed": [],
+  "revision": 0,
+  "direct_workflow": false
+}

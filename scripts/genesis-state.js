@@ -95,7 +95,11 @@ if (require.main === module) {
       const workItemId = argv[1];
       if (!workItemId) throw new Error('approve-start requires work_item_id');
       const note = parseFlag(argv, '--note');
-      const record = genesis.recordStoryStartApproval(repoRoot, workItemId, { note });
+      const modeAppr = parseFlag(argv, '--mode');
+      const record = genesis.recordStoryStartApproval(repoRoot, workItemId, {
+        note: note || undefined,
+        mode: modeAppr || undefined,
+      });
       console.log(JSON.stringify(record, null, 2));
     } else if (cmd === 'start-story') {
       const workItemId = argv[1];
@@ -132,6 +136,11 @@ if (require.main === module) {
       if (!workItemId) throw new Error('migrate requires --work-item-id');
       const result = genesis.migrateLegacyRunConfig(repoRoot, { work_item_id: workItemId });
       console.log(JSON.stringify(result, null, 2));
+    } else if (cmd === 'clear-halt') {
+      const workItemId = argv[1];
+      if (!workItemId) throw new Error('clear-halt requires work_item_id');
+      const wi = genesis.clearWorkItemHalt(repoRoot, workItemId);
+      console.log(JSON.stringify(wi, null, 2));
     } else if (cmd === 'artifact-path') {
       const stepName = argv[1];
       if (!stepName) throw new Error('artifact-path requires step name');

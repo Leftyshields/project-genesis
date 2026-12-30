@@ -361,8 +361,15 @@ function initRun(repoRoot, options = {}) {
 
   const workItemId = options.workItemId || gs?.activeWorkItemId(repoRoot) || existing?.work_item_id;
 
+  let runId = options.runId || existing?.run_id || null;
+  if (gs && workItemId) {
+    const wi = gs.readWorkItem(repoRoot, workItemId);
+    if (wi?.run_id) runId = runId || wi.run_id;
+  }
+  if (!runId) runId = `run-${Date.now()}`;
+
   const config = {
-    run_id: options.runId || existing?.run_id || `run-${Date.now()}`,
+    run_id: runId,
     issue_id: issueId,
     work_item_id: workItemId || null,
     mode,
@@ -390,11 +397,7 @@ function initRun(repoRoot, options = {}) {
 function stepComplete(repoRoot, stepName, artifacts = [], options = {}) {
   const gsEarly = genesisState();
   if (gsEarly?.projectWorkflowEngaged(repoRoot)) {
-    try {
-      gsEarly.recoverRunState(repoRoot);
-    } catch {
-      /* best effort */
-    }
+    gsEarly.recoverRunState(repoRoot);
   }
   const config = readRunConfig(repoRoot);
   if (!config) {
@@ -404,7 +407,9 @@ function stepComplete(repoRoot, stepName, artifacts = [], options = {}) {
     throw new Error(`Run halted at ${config.halt_step}: ${config.halt_reason}`);
   }
 
-  const next = expectedNextStep(config);
+  const next = gsEarly?.projectWorkflowEngaged(repoRoot)
+    ? gsEarly.governedExpectedNextStep(repoRoot, config)
+    : expectedNextStep(config);
   if (next === null && runWorkflowComplete(config)) {
     throw new Error(
       'Run already completed postmortem; start a new run or use recovery explicitly'
@@ -458,6 +463,9 @@ function stepComplete(repoRoot, stepName, artifacts = [], options = {}) {
 /** @param {string} repoRoot @param {string} step @param {string} reason */
 function haltRun(repoRoot, step, reason) {
   const gs = genesisState();
+  if (gs?.projectWorkflowEngaged(repoRoot) && gs.activeWorkItemId(repoRoot)) {
+    return gs.haltRunGoverned(repoRoot, step, reason);
+  }
   const config = readRunConfig(repoRoot) || {
     run_id: null,
     issue_id: null,
@@ -471,14 +479,6 @@ function haltRun(repoRoot, step, reason) {
   config.halt_step = step;
   config.halt_reason = reason;
   writeRunConfig(repoRoot, config);
-  if (gs?.activeWorkItemId(repoRoot)) {
-    gs.haltActiveWorkItem(repoRoot, step, reason);
-    try {
-      gs.recoverRunState(repoRoot);
-    } catch {
-      /* best effort */
-    }
-  }
   return config;
 }
 
@@ -504,8 +504,9 @@ function runTests(repoRoot, options = {}) {
     throw new Error('Only "npm test" is supported for testCommand');
   }
 
-  const logFile = contextPath(repoRoot, `test_attempt_${attempt}.log`);
-  fs.mkdirSync(contextDir(repoRoot), { recursive: true });
+  const resultsPath = qaResultsPath(repoRoot);
+  const logFile = path.join(path.dirname(resultsPath), `test_attempt_${attempt}.log`);
+  fs.mkdirSync(path.dirname(logFile), { recursive: true });
 
   const result = spawnSync('npm', ['test'], {
     cwd: repoRoot,
@@ -517,7 +518,6 @@ function runTests(repoRoot, options = {}) {
   const output = `${result.stdout || ''}${result.stderr || ''}`;
   fs.writeFileSync(logFile, output, 'utf-8');
 
-  const resultsPath = qaResultsPath(repoRoot);
   /** @type {{ command: string, attempts: object[], remediation_attempted: boolean, final_passed: boolean }} */
   let results = {
     command: testCommand,
