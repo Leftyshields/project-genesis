@@ -35,7 +35,7 @@ Per ChatGPT's review, accepted by Brian on Dec 30, 2026, a question can still in
 | A2 | Agreed requirement | "I'm trying to ground the collab using the existing workflows" | 9 | Direction: build collaboration on the existing Genesis workflows. | Capture Issues as the input. Brian asked "Would the inputs be capture issue?" and never confirmed the answer. Reclassified as a Working direction by ChatGPT's review, accepted by Brian on Dec 30, 2026 (see R1). |
 | A3 | Agreed requirement | "I like it. If we do this, how would genesis change?" | 16 | Qualified liking of the turn 15 answer: keep authoritative project context in the repo, separate from conversation history. | The illustrative `.genome/` layout in turn 15, and the unified architecture ChatGPT proposed in reply. "If we do this" is conditional. Storage boundaries accepted (D7); exact layout stays open. |
 | A4 | Agreed requirement | "It would need to have clear and simple instructions at each human input stage. Ideally genesis would guide that somehow. I want to avoid a lot of complicated steps that require a lot of reading and pre-planning. Think of a wizard-based process." | 17 | Requirement: simple, guided, wizard based instructions at every human input stage. | The Genesis Guide design, its prompt questions, or the "how involved" choice Brian objected to in turn 18. |
-| A5 | Agreed requirement | "This all should be done with their native agents. As Brian I will converse with grok build and it should guide me through process. It talks to genesis. Or it becomes genesis" | 18 | Requirement: the experience runs inside each person's own coding agent. | Accepted (D6): agent as interface, Genesis as protocol. He named both options in turn 18. |
+| A5 | Agreed requirement | "This all should be done with their native agents. As Brian I will converse with grok build and it should guide me through process. It talks to genesis. Or it becomes genesis" | 18 | Requirement: the experience runs inside each person's own coding agent; **accepted (D6):** native agent as conversational interface and Genesis as governing protocol. | Enforcement mechanics beyond D6/D12 acceptance. He named both options in turn 18 before D6 was accepted. |
 | A6 | Agreed requirement | "the onboarding process needs to be clear and easy to understand." | 21 | Requirement: clear, easy onboarding for new collaborators. | The four step onboarding or progressive learning design. |
 | A7 | Agreed requirement | "Also build reflection into that stage where you are focusing on the interactions with each user and adapt for easier process improvements based on friction, ease of use, etc" | 22 | Requirement: reflect on interactions with each user and adapt to reduce friction. | The signal list, the three adaptation levels, or the improvement loop. |
 | A8 | Agreed requirement | "The learnings should remain on local and also commit back up to the main project to improve for future users. Then again for the main genesis repo at its origination outside of the embedded project. It should learn from the collective." | 23 | Requirement: learnings stay local, and also flow to the project and to the originating Genesis repo. | "Collective Reflect" as a name, promotion mechanics, safeguards. |
@@ -82,7 +82,7 @@ Reclassifications from ChatGPT's review, accepted by Brian on Dec 30, 2026:
 
 ## Proposed, not decided by Brian
 
-Each item below is **Proposed, not decided by Brian** (Proposed solution) (intake turn in parentheses).
+Items below are **Proposed, not decided by Brian** (Proposed solution) unless labeled **Accepted** or **Ratified** (intake turn in parentheses).
 
 - **Proposed, not decided by Brian:** Creator Collective as an optional layer, single creator as default (turns 3, 7); later, one creator as a collective of one (turn 16).
 - **Ratified (D4, Brian Dec 30, 2026):** one internal architecture for one or more creators, with collaboration optional in the experience, preserving familiar single-creator workflows and a safe upgrade path.
@@ -96,7 +96,7 @@ Each item below is **Proposed, not decided by Brian** (Proposed solution) (intak
 - **Accepted (D10, Brian Dec 30, 2026):** Reconcile placement and recovery model; the artifact and approval contract stays open.
 - **Proposed, not decided by Brian:** Capture Readiness Gate that waits instead of failing (turn 12).
 - **Proposed, not decided by Brian:** Autonomous Mode as separate from creator count (turn 13).
-- **Proposed, not decided by Brian:** Illustrative `.genome/` layout and three knowledge types (turn 15); reversible migration of existing projects (turn 16).
+- **Proposed, not decided by Brian:** Illustrative `.genome/` layout and three knowledge types (turn 15). **Accepted (D7):** versioned authoritative project context separate from private local context and framework Genome configuration; exact committed layout stays OPEN. Reversible migration of existing projects (turn 16) stays design input for D15.
 - **Proposed, not decided by Brian:** Genesis Guide, progressive disclosure (turn 17).
 - **Accepted (D6, Brian Dec 30, 2026):** Native agent as conversational interface; Genesis as governing protocol with enforceable runtime contracts.
 - **Proposed, not decided by Brian:** "Enter Genesis Mode", its variants, "Exit Genesis Mode", bootstrap files (turns 19 to 21, 26, 31).
@@ -123,7 +123,7 @@ Issue #31 is a useful parent Capture, but it states many ChatGPT proposals as re
 | "changes invalidate affected approvals"; "authenticated human approvals" | **Proposed, not decided by Brian** (turns 6, 7, 11). |
 | "Support disabled, approval-required and explicitly delegated upstream submissions"; "Default deny external promotion" | **Proposed, not decided by Brian** (turn 24). Brian required pull requests (A9). Open decision D2. |
 | "Reuse the current Capture Issue format" | Direction agreed (A2); the artifact choice was a question; Capture Issues are now a Working direction (R1), per ChatGPT's review, accepted by Brian on Dec 30, 2026. Reconcile placement accepted (D10); the artifact and approval contract stays open. |
-| "Keep product requirements and mission separate from framework Genome configuration" | **Proposed, not decided by Brian** (turn 31, after repo inspection). It fits `docs/PRODUCT_VS_GENOME_MISSION.md`, but Brian did not reply in the intake. |
+| "Keep product requirements and mission separate from framework Genome configuration" | **Accepted (D7):** separate authoritative project context from framework Genome configuration. Exact storage layout stays OPEN (turn 31 repo inspection; aligns with `docs/PRODUCT_VS_GENOME_MISSION.md`). |
 | "Genesis itself is the first reference project" | Dogfooding idea agreed (A12, A13). The adoption stages are **Proposed, not decided by Brian**. |
 | Priority order "durable state/contracts and compatibility before conversational navigation" | **Proposed, not decided by Brian** (turn 28 and turn 31 roadmap). |
 

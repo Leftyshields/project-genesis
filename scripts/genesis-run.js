@@ -32,6 +32,18 @@ const {
   DECISIONS_REL,
 } = require('./decision-log.js');
 
+let _resolveRunConfigPath;
+function runConfigFilePath(repoRoot) {
+  if (!_resolveRunConfigPath) {
+    try {
+      _resolveRunConfigPath = require('../lib/genesis-state/active.js').resolveRunConfigPath;
+    } catch {
+      _resolveRunConfigPath = () => path.join(repoRoot, CONTEXT_DIR, RUN_CONFIG_FILE);
+    }
+  }
+  return _resolveRunConfigPath(repoRoot);
+}
+
 const CONTEXT_DIR = '.ai/context';
 const RUN_CONFIG_FILE = 'run_config.json';
 const TEST_RESULTS_FILE = 'test_results.json';
@@ -82,7 +94,7 @@ function contextPath(repoRoot, ...parts) {
 
 /** @param {string} repoRoot */
 function readRunConfig(repoRoot) {
-  const filePath = contextPath(repoRoot, RUN_CONFIG_FILE);
+  const filePath = runConfigFilePath(repoRoot);
   if (!fs.existsSync(filePath)) return null;
   try {
     return JSON.parse(fs.readFileSync(filePath, 'utf-8'));
@@ -93,12 +105,31 @@ function readRunConfig(repoRoot) {
 
 /** @param {string} repoRoot @param {object} config */
 function writeRunConfig(repoRoot, config) {
-  fs.mkdirSync(contextDir(repoRoot), { recursive: true });
-  fs.writeFileSync(
-    contextPath(repoRoot, RUN_CONFIG_FILE),
-    `${JSON.stringify(config, null, 2)}\n`,
-    'utf-8'
-  );
+  const filePath = runConfigFilePath(repoRoot);
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  fs.writeFileSync(filePath, `${JSON.stringify(config, null, 2)}\n`, 'utf-8');
+}
+
+/**
+ * Required standard artifacts must always be checked; custom paths are additive (R5).
+ * @param {string} stepName
+ * @param {string[]} customArtifacts
+ */
+function mergeGateArtifacts(stepName, customArtifacts) {
+  const required = STEP_ARTIFACTS[stepName] || [];
+  if (!customArtifacts.length) return required;
+  const merged = [...required];
+  for (const p of customArtifacts) {
+    if (!merged.includes(p)) merged.push(p);
+  }
+  return merged;
+}
+
+/** @param {object | null} config */
+function runWorkflowComplete(config) {
+  if (!config || !config.steps.length) return false;
+  const last = config.steps[config.steps.length - 1];
+  return last.name === 'postmortem' && last.status === 'completed';
 }
 
 /** @param {string} repoRoot */
@@ -140,8 +171,7 @@ function validateStepGate(repoRoot, stepName, options = {}) {
   }
 
   const config = readRunConfig(repoRoot);
-  const required = STEP_ARTIFACTS[stepName] || [];
-  const artifacts = options.artifacts?.length ? options.artifacts : required;
+  const artifacts = mergeGateArtifacts(stepName, options.artifacts || []);
   const missing = validateArtifactsExist(repoRoot, artifacts);
 
   if (options.requireOrder !== false && config) {
@@ -212,6 +242,17 @@ function initRun(repoRoot, options = {}) {
     if (options.reflect === true) existing.reflect = true;
     const issueId =
       options.issueId !== undefined ? options.issueId : parseIssueIdFromCapture(repoRoot);
+    if (issueId != null && existing.issue_id != null && issueId !== existing.issue_id) {
+      if (existing.steps.length > 0 && !options.allowIssueChange) {
+        throw new Error(
+          `Issue ID changed from "${existing.issue_id}" to "${issueId}" with completed steps; ` +
+            'reset with force or delete run_config.json'
+        );
+      }
+      if (options.allowIssueChange) {
+        existing.steps = [];
+      }
+    }
     if (issueId != null) existing.issue_id = issueId;
     writeRunConfig(repoRoot, existing);
     return existing;
@@ -255,13 +296,18 @@ function stepComplete(repoRoot, stepName, artifacts = [], options = {}) {
   }
 
   const next = expectedNextStep(config);
+  if (next === null && runWorkflowComplete(config)) {
+    throw new Error(
+      'Run already completed postmortem; start a new run or use recovery explicitly'
+    );
+  }
   if (next && next !== stepName) {
     throw new Error(`Step order violation: expected "${next}", got "${stepName}"`);
   }
 
+  const gateArtifacts = mergeGateArtifacts(stepName, artifacts);
+
   if (!options.skipGateCheck) {
-    const gateArtifacts =
-      artifacts.length > 0 ? artifacts : STEP_ARTIFACTS[stepName] || [];
     const gate = validateStepGate(repoRoot, stepName, {
       artifacts: gateArtifacts,
       requireOrder: false,
@@ -271,7 +317,7 @@ function stepComplete(repoRoot, stepName, artifacts = [], options = {}) {
     }
   }
 
-  const recordedArtifacts = artifacts.length ? artifacts : STEP_ARTIFACTS[stepName] || [];
+  const recordedArtifacts = gateArtifacts;
 
   config.steps.push({
     name: stepName,
@@ -281,6 +327,12 @@ function stepComplete(repoRoot, stepName, artifacts = [], options = {}) {
   });
 
   writeRunConfig(repoRoot, config);
+  try {
+    const { recordStepOnActiveWorkItem } = require('../lib/genesis-state/syncRun.js');
+    recordStepOnActiveWorkItem(repoRoot, stepName, recordedArtifacts);
+  } catch {
+    /* state foundation optional until initialized */
+  }
   logStepComplete(repoRoot, stepName, recordedArtifacts);
   return config;
 }
@@ -488,6 +540,9 @@ module.exports = {
   parseIssueIdFromCapture,
   validateStepGate,
   validateArtifactsExist,
+  mergeGateArtifacts,
+  runWorkflowComplete,
+  runConfigFilePath,
   expectedNextStep,
   parseArtifactsArg,
   appendDecisionRow,

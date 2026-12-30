@@ -17,9 +17,12 @@ const {
   parseIssueIdFromCapture,
   validateStepGate,
   expectedNextStep,
+  mergeGateArtifacts,
+  runWorkflowComplete,
   parseArtifactsArg,
   TEST_RESULTS_FILE,
   DECISIONS_REL,
+  STEP_ORDER,
 } = require('./genesis-run.js');
 
 const repoRoot = path.join(__dirname, '..');
@@ -304,6 +307,49 @@ test('CLI init --autonomous writes autonomous mode', () => {
     });
     const config = JSON.parse(out);
     assert.strictEqual(config.mode, 'autonomous');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('R5: step-complete after postmortem is rejected', () => {
+  const root = mkdtemp();
+  try {
+    initRun(root, { mode: 'interactive' });
+    for (const step of STEP_ORDER) {
+      stepComplete(root, step, [], { skipGateCheck: true });
+    }
+    assert.throws(
+      () => stepComplete(root, 'postmortem', [], { skipGateCheck: true }),
+      /already completed postmortem/
+    );
+    const config = readRunConfig(root);
+    assert.ok(runWorkflowComplete(config));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('R5: issue id change with steps requires reset', () => {
+  const root = mkdtemp();
+  try {
+    writeCapture(root, 'EPH-ONE');
+    initRun(root, { mode: 'interactive' });
+    stepComplete(root, 'capture', ['.ai/context/last_capture.md'], { skipGateCheck: true });
+    writeCapture(root, 'EPH-TWO');
+    assert.throws(() => initRun(root, { mode: 'interactive' }), /Issue ID changed/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('R5: custom artifacts cannot skip required gate files', () => {
+  const root = mkdtemp();
+  try {
+    initRun(root, { mode: 'interactive' });
+    const merged = mergeGateArtifacts('capture', ['.ai/context/decoy.md']);
+    assert.ok(merged.includes('.ai/context/last_capture.md'));
+    assert.throws(() => stepComplete(root, 'capture', ['.ai/context/decoy.md']), /Step gate failed/);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

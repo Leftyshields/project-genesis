@@ -1,0 +1,108 @@
+'use strict';
+
+/**
+ * Genesis project and backlog state (State Foundation v1).
+ *
+ * Usage:
+ *   node scripts/genesis-state.js init-project --project-id <id>
+ *   node scripts/genesis-state.js status
+ *   node scripts/genesis-state.js work-item create --id <id> [--type story|bug] ...
+ *   node scripts/genesis-state.js backlog set --file <json>
+ *   node scripts/genesis-state.js eligible
+ *   node scripts/genesis-state.js approve-start <work_item_id> [--note text]
+ *   node scripts/genesis-state.js start-story <work_item_id> [--mode interactive|autonomous]
+ *   node scripts/genesis-state.js migrate --work-item-id <id>
+ */
+
+const fs = require('fs');
+const path = require('path');
+const genesis = require('../lib/genesis-state/index.js');
+const { initRun } = require('./genesis-run.js');
+
+function usage() {
+  console.log(`Usage:
+  node scripts/genesis-state.js init-project --project-id <id>
+  node scripts/genesis-state.js status
+  node scripts/genesis-state.js work-item create --id <id> [--type story] [--epic-id <id>] [--depends-on a,b]
+  node scripts/genesis-state.js backlog set --file <path>
+  node scripts/genesis-state.js eligible
+  node scripts/genesis-state.js approve-start <work_item_id>
+  node scripts/genesis-state.js start-story <work_item_id>
+  node scripts/genesis-state.js migrate --work-item-id <id>`);
+}
+
+function parseFlag(argv, name) {
+  const idx = argv.indexOf(name);
+  if (idx === -1 || !argv[idx + 1]) return null;
+  return argv[idx + 1];
+}
+
+if (require.main === module) {
+  const repoRoot = process.cwd();
+  const argv = process.argv.slice(2);
+  const cmd = argv[0];
+
+  try {
+    if (!cmd || cmd === '--help') {
+      usage();
+      process.exit(cmd ? 0 : 1);
+    }
+
+    if (cmd === 'init-project') {
+      const projectId = parseFlag(argv, '--project-id');
+      if (!projectId) throw new Error('init-project requires --project-id');
+      const record = genesis.initProjectStore(repoRoot, { project_id: projectId });
+      console.log(JSON.stringify(record, null, 2));
+    } else if (cmd === 'status') {
+      console.log(JSON.stringify(genesis.buildProjectStatus(repoRoot), null, 2));
+    } else if (cmd === 'work-item' && argv[1] === 'create') {
+      const id = parseFlag(argv, '--id');
+      if (!id) throw new Error('work-item create requires --id');
+      const dependsRaw = parseFlag(argv, '--depends-on');
+      const record = genesis.createWorkItem(repoRoot, {
+        work_item_id: id,
+        work_item_type: parseFlag(argv, '--type') || 'story',
+        epic_id: parseFlag(argv, '--epic-id'),
+        phase_id: parseFlag(argv, '--phase-id'),
+        capture_issue_id: parseFlag(argv, '--capture-issue-id'),
+        depends_on: dependsRaw ? dependsRaw.split(',').map((s) => s.trim()) : [],
+        direct_workflow: argv.includes('--direct-workflow'),
+      });
+      console.log(JSON.stringify(record, null, 2));
+    } else if (cmd === 'backlog' && argv[1] === 'set') {
+      const file = parseFlag(argv, '--file');
+      if (!file) throw new Error('backlog set requires --file');
+      const data = JSON.parse(fs.readFileSync(path.resolve(repoRoot, file), 'utf-8'));
+      genesis.saveBacklog(repoRoot, data);
+      console.log(JSON.stringify({ saved: true }, null, 2));
+    } else if (cmd === 'eligible') {
+      console.log(JSON.stringify(genesis.listEligibleStories(repoRoot), null, 2));
+    } else if (cmd === 'approve-start') {
+      const workItemId = argv[1];
+      if (!workItemId) throw new Error('approve-start requires work_item_id');
+      const note = parseFlag(argv, '--note');
+      const record = genesis.recordStoryStartApproval(repoRoot, workItemId, { note });
+      console.log(JSON.stringify(record, null, 2));
+    } else if (cmd === 'start-story') {
+      const workItemId = argv[1];
+      if (!workItemId) throw new Error('start-story requires work_item_id');
+      genesis.assertMayStartStoryDevelopment(repoRoot, workItemId);
+      const mode = parseFlag(argv, '--mode');
+      genesis.activateWorkItemForRun(repoRoot, workItemId, { mode });
+      const run = initRun(repoRoot, { mode: mode || 'interactive' });
+      console.log(JSON.stringify({ work_item_id: workItemId, run }, null, 2));
+    } else if (cmd === 'migrate') {
+      const workItemId = parseFlag(argv, '--work-item-id');
+      if (!workItemId) throw new Error('migrate requires --work-item-id');
+      const result = genesis.migrateLegacyRunConfig(repoRoot, { work_item_id: workItemId });
+      console.log(JSON.stringify(result, null, 2));
+    } else {
+      throw new Error(`Unknown command: ${cmd}`);
+    }
+  } catch (err) {
+    console.error(err.message);
+    process.exit(1);
+  }
+}
+
+module.exports = {};
