@@ -156,9 +156,7 @@ Whether the coding agent talks to Genesis or becomes Genesis.
 
 (b) The agent becomes Genesis.
 
-**Recommendation** (ChatGPT's review, accepted by Brian on Dec 30, 2026): (a) the native agent is the conversational interface, and Genesis is the governing protocol with enforceable runtime contracts. Brian named both options in turn 18.
-
-**State Foundation proposal** (OPEN; see `docs/design/genesis-state-foundation.md`): Agents produce and edit artifacts via commands; only the orchestrator (`scripts/genesis-run.js` or successor) records step completion. Agents must not treat chat agreement as gate passage.
+**Recommendation** (ChatGPT's review, Dec 30, 2026): Option (a). The agent is the conversational interface; Genesis is the governing protocol with enforceable runtime contracts (intake review, accepted by Brian). State Foundation review adds: different native agents may share the same state and rules; agents should not infer workflow position from arbitrary files when Genesis can return deterministic state and permitted next actions. Brian named both options in turn 18. **Status remains OPEN** until Brian records a decision.
 
 ---
 
@@ -180,7 +178,7 @@ Where durable multi creator project context is stored in the repo.
 
 **Recommendation** (ChatGPT's review, accepted by Brian on Dec 30, 2026): (d). Earlier recommendation (c) is superseded. The exact location and layout stay OPEN.
 
-**State Foundation proposal** (OPEN; see `docs/design/genesis-state-foundation.md`): Committed lifecycle and intent under a new path such as `.genesis/project/` (name OPEN); `.ai/context/` stays private and gitignored; `.genome/` stays framework configuration only. Secrets are never stored in committed shared context; content is scanned for secrets and private details before commit.
+**Recommendation** (ChatGPT's review, Dec 30, 2026; State Foundation specification): Support `.genesis/project/` with explicit separation: **`.genome/`** framework blueprint and Organism configuration; **`.genesis/project/`** versioned project identity, approved intent, governance, and shared work state; **`.ai/context/`** private working context and local artifacts. Shared storage is for sufficient collaboration context, not unlimited accumulation. Secrets are never stored in committed shared context; content is scanned for secrets and private details before commit. Exact directory and schema layout stay OPEN.
 
 ---
 
@@ -232,11 +230,9 @@ Defines how individual captures become approved collective intent.
 
 **Options:** To be compared during design.
 
-**Recommendation:** None yet. ChatGPT's review added this decision without recommending an answer.
+**Recommendation** (ChatGPT's review, Dec 30, 2026; State Foundation specification): Endorse Reconcile placement in principle: callable from any nine steps; initial Reconcile between Capture and Explore when needed; independent of routine checkpoints; resume or **revisit** earliest affected checkpoint with downstream invalidation; durable **reconciliation record** instead of pause flags. Artifact and approval contract remain OPEN.
 
-Related: R1.
-
-**State Foundation input** (OPEN; see Reconcile section in `docs/design/genesis-state-foundation.md`): ChatGPT guidance on Dec 30, 2026 distinguishes Checkpoint from Reconcile; initial Reconcile between Capture and Explore when collective intent is needed; callable from any of the nine steps; independent of routine checkpoints; autonomous mode never bypasses required governance; solo creator may use the same mechanism when contradicting approved intent. Artifact and approval contract still OPEN.
+Related: R1 (intake), `docs/design/genesis-state-foundation.md`.
 
 ---
 
@@ -248,11 +244,9 @@ Determines how distributed agents maintain consistent state and prevent race con
 
 **Options:** To be compared during design.
 
-**Recommendation:** None yet. ChatGPT's review added this decision without recommending an answer.
+**Recommendation** (ChatGPT's review, Dec 30, 2026; State Foundation specification): Support the orchestrator as the canonical **transition interface**, but not the claim that checkout-local writes alone establish distributed authority. Use **local persistence** for individual development, **versioned shared persistence** for collaboration, **one transition contract** across both, and **explicit concurrency guarantees** (accept one revision advance, reject stale writes, refresh and retry) before enabling distributed writes. Preserves D4 without an always-on server.
 
-Related: R2, D7.
-
-**State Foundation proposal** (OPEN; see `docs/design/genesis-state-foundation.md`): The genesis orchestrator remains the single writer for step transitions; agents invoke `step-complete` / `halt`. Committed state uses versioning (details OPEN) so conflicting writes fail gates instead of silently overwriting.
+Related: R2, D7. Details in `docs/design/genesis-state-foundation.md` (R3).
 
 ---
 
@@ -264,11 +258,9 @@ Defines what agents decide versus what deterministic code enforces.
 
 **Options:** To be compared during design.
 
-**Recommendation:** None yet. ChatGPT's review added this decision without recommending an answer.
+**Recommendation** (ChatGPT's review, Dec 30, 2026; State Foundation specification): Expand deterministic enforcement. **Agents handle:** understanding intent, exploring possibilities, recommending decisions, identifying semantic conflicts, generating implementation, explaining outcomes. **Genesis enforces:** valid state transitions, required artifacts, approval requirements, identity and authorization (when D14 settled), revision consistency, audit and validation gates. Only the authorized transition mechanism clears a governance block. Distinguish **workflow orchestrator** (`scripts/genesis-run.js`) from **Organism runtime** (`lib/`, `.genome/`); do not merge responsibilities. Settle D12 with D14 before autonomous routine work depends on authorization; skipping explanations must not skip approval or consent.
 
-Related: R6, D6.
-
-**State Foundation proposal** (OPEN; see `docs/design/genesis-state-foundation.md`): Code enforces order, artifacts, issue ID match, halt, and mode rules; agents handle content. Settle D12 with D14 before autonomous routine work depends on authorization. Skipping explanations must not skip approval or consent.
+Related: R6, D6. Gate hardening requirements: `docs/design/genesis-state-foundation.md` (R5).
 
 ---
 
