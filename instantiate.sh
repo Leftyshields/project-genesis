@@ -127,7 +127,7 @@ else
           [ -e "$docitem" ] || continue
           docname=$(basename "$docitem")
           [ "$docname" = "design" ] && continue
-          cp -r "$docitem" "$TARGET/docs/" 2>/dev/null || true
+          cp -r "$docitem" "$TARGET/docs/"
         done
         for docitem in "$SOURCE/docs"/.*; do
           [ -e "$docitem" ] || continue
@@ -135,11 +135,11 @@ else
           [ "$docname" = "." ] && continue
           [ "$docname" = ".." ] && continue
           [ "$docname" = "design" ] && continue
-          cp -r "$docitem" "$TARGET/docs/" 2>/dev/null || true
+          cp -r "$docitem" "$TARGET/docs/"
         done
       else
         [ "$name" = "node_modules" ] && continue
-        cp -r "$item" "$TARGET/" 2>/dev/null || true
+        cp -r "$item" "$TARGET/"
       fi
     done
     for f in "$SOURCE"/.*; do
@@ -162,7 +162,7 @@ else
           ;;
       esac
       cp -r "$f" "$TARGET/"
-    done 2>/dev/null || true
+    done
   fi
 fi
 
