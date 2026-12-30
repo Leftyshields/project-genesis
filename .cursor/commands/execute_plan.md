@@ -12,6 +12,8 @@ You are now executing the approved plan.
 
 ---
 
+Skim [docs/LESSONS.md](../../docs/LESSONS.md) (especially **Project-specific fixes**) for stack and workflow pitfalls tied to this plan.
+
 **Context Integration:**
 First, check for and read context files:
 - Read the plan file

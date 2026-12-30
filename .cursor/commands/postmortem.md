@@ -26,7 +26,7 @@ Finally, propose updates to:
 2. `docs/CLOSURE_<ISSUE_ID>.md` — what shipped, deferred, ship commands
 3. Update `.cursor/commands/workflow.md` or related commands if lessons apply
 4. **Path A (app repo):** Append a section to `docs/INSTANTIATED_APP_FEEDBACK.md` and open a PR (or push) from your app repo
-5. **Path B (Genesis upstream, when templates should change):** Open a PR to [Project Genesis](https://github.com/Leftyshields/project-genesis) updating commands/templates; link the app-repo feedback entry. See **How to add entries** in `docs/INSTANTIATED_APP_FEEDBACK.md`
+5. **Path B (Genesis upstream, when templates should change):** Open a PR to [Project Genesis](https://github.com/Leftyshields/project-genesis) updating commands/templates; link the app-repo feedback entry. See **How to add entries** in `docs/INSTANTIATED_APP_FEEDBACK.md`. Before merging command or template edits adopted from `/reflection`, complete the **Side-by-side check** in [reflect-learnings](../skills/reflect-learnings/SKILL.md).
 
 ### Autonomous run summary (when `run_config.json` mode is autonomous)
 
