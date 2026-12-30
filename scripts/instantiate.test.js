@@ -42,7 +42,7 @@ function buildDesignExcludeFixture() {
   return dir;
 }
 
-function makeCpFallbackPathEnv() {
+function makeCpFallbackPathEnv(options = {}) {
   const binDir = mkdtemp('pg-instantiate-bin-');
   const proofFile = path.join(binDir, '.cp-fallback-proof');
   const tools = ['mkdir', 'rm', 'ls', 'basename', 'touch'];
@@ -51,10 +51,27 @@ function makeCpFallbackPathEnv() {
     fs.symlinkSync(resolved, path.join(binDir, tool));
   }
   const realCp = execSync('command -v cp', { encoding: 'utf-8', shell: '/bin/sh' }).trim();
+  const failBasenames = options.failBasenames || [];
+  const failCaseArms = failBasenames
+    .map((name) => `  ${name}) echo "cp: simulated failure for $arg" >&2; exit 1 ;;`)
+    .join('\n');
   const cpWrapper = path.join(binDir, 'cp');
-  fs.writeFileSync(cpWrapper, `#!/bin/sh\ntouch "${proofFile}"\nexec "${realCp}" "$@"\n`, {
-    mode: 0o755,
-  });
+  fs.writeFileSync(
+    cpWrapper,
+    `#!/bin/sh
+touch "${proofFile}"
+for arg in "$@"; do
+  case "$arg" in -*) continue ;; esac
+  base=$(basename "$arg")
+  case "$base" in
+${failCaseArms}
+  *) ;;
+  esac
+done
+exec "${realCp}" "$@"
+`,
+    { mode: 0o755 }
+  );
   assert.ok(!fs.existsSync(path.join(binDir, 'rsync')), 'temp bin must not include rsync');
   const pathEnv = binDir;
   const rsyncProbe = execSync('command -v rsync 2>/dev/null || true', {
@@ -70,7 +87,8 @@ function runInstantiate(sourceDir, targetDir, extraArgs, options = {}) {
   const env = { ...process.env, ...(options.env || {}) };
   let cpFallbackMeta;
   if (options.cpFallback) {
-    cpFallbackMeta = makeCpFallbackPathEnv();
+    const cpOpts = options.cpFallback === true ? {} : options.cpFallback;
+    cpFallbackMeta = makeCpFallbackPathEnv(cpOpts);
     env.PATH = cpFallbackMeta.pathEnv;
   }
   execSync(`/bin/sh "${scriptPath}" "${sourceDir}" "${targetDir}" ${extraArgs}`, {
@@ -80,6 +98,32 @@ function runInstantiate(sourceDir, targetDir, extraArgs, options = {}) {
     env,
   });
   return cpFallbackMeta;
+}
+
+function runInstantiateExpectFailure(sourceDir, targetDir, extraArgs, options = {}) {
+  const env = { ...process.env, ...(options.env || {}) };
+  let cpFallbackMeta;
+  if (options.cpFallback) {
+    const cpOpts = options.cpFallback === true ? {} : options.cpFallback;
+    cpFallbackMeta = makeCpFallbackPathEnv(cpOpts);
+    env.PATH = cpFallbackMeta.pathEnv;
+  }
+  let execErr;
+  try {
+    execSync(`/bin/sh "${scriptPath}" "${sourceDir}" "${targetDir}" ${extraArgs}`, {
+      cwd: repoRoot,
+      stdio: 'pipe',
+      encoding: 'utf-8',
+      env,
+    });
+  } catch (err) {
+    execErr = err;
+  }
+  assert.ok(execErr && execErr.status, 'instantiate.sh should have exited with failure');
+  const combined = `${execErr.stdout || ''}${execErr.stderr || ''}`;
+  assert.ok(!combined.includes('Copy complete'), 'must not print Copy complete on copy failure');
+  assert.ok(!combined.includes('Verification: ok'), 'must not run verification after copy failure');
+  return { err: execErr, cpFallbackMeta };
 }
 
 function buildExcludedSourceFixture() {
@@ -321,6 +365,153 @@ test('instantiate.sh cp fallback --force preserves target .git when it is a gitf
     assert.ok(cpMeta && fs.existsSync(cpMeta.proofFile), 'cp fallback branch ran (not rsync)');
     assert.strictEqual(fs.readFileSync(path.join(targetDir, '.git'), 'utf-8'), gitfile, 'gitfile preserved');
     assert.ok(fs.statSync(path.join(targetDir, '.git')).isFile(), '.git remains a file');
+  } finally {
+    fs.rmSync(targetDir, { recursive: true, force: true });
+    fs.rmSync(sourceDir, { recursive: true, force: true });
+    if (cpMeta?.binDir) fs.rmSync(cpMeta.binDir, { recursive: true, force: true });
+  }
+});
+
+function buildCpFallbackLoopFixture(options = {}) {
+  const dir = mkdtemp('pg-instantiate-cp-loop-');
+  fs.mkdirSync(path.join(dir, '.genome'), { recursive: true });
+  fs.writeFileSync(path.join(dir, '.genome', 'mission.md'), '# Mission\n\nFixture.\n', 'utf-8');
+  fs.writeFileSync(
+    path.join(dir, 'package.json'),
+    `${JSON.stringify({ name: 'pg-instantiate-cp-loop', version: '0.0.0', private: true }, null, 2)}\n`,
+    'utf-8'
+  );
+  if (options.topLevelFile) {
+    fs.writeFileSync(path.join(dir, options.topLevelFile), 'top-level-file\n', 'utf-8');
+  }
+  if (options.topDot) {
+    fs.writeFileSync(path.join(dir, options.topDot), 'top-dot\n', 'utf-8');
+  }
+  if (options.withNodeModulesLast) {
+    fs.writeFileSync(path.join(dir, 'aaa-before-nm.txt'), 'before\n', 'utf-8');
+    fs.mkdirSync(path.join(dir, 'node_modules', 'pkg'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'node_modules', 'pkg', 'index.js'), 'nm\n', 'utf-8');
+  }
+  if (options.docsDesignOnly) {
+    fs.mkdirSync(path.join(dir, 'docs', 'design'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'docs', 'design', 'only.md'), 'design-only\n', 'utf-8');
+  } else if (options.withDocs !== false) {
+    fs.mkdirSync(path.join(dir, 'docs', 'design'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'docs', 'design', intakeName), 'intake\n', 'utf-8');
+    fs.writeFileSync(path.join(dir, 'docs', otherDocName), 'other-doc\n', 'utf-8');
+    fs.writeFileSync(path.join(dir, 'docs', '.fixture-dot'), 'dot\n', 'utf-8');
+  }
+  if (options.tmpDotLast) {
+    fs.mkdirSync(path.join(dir, '.git', 'objects'), { recursive: true });
+    fs.writeFileSync(path.join(dir, '.git', 'HEAD'), 'ref\n', 'utf-8');
+    fs.mkdirSync(path.join(dir, '.tmp-loop-last'), { recursive: true });
+    fs.writeFileSync(path.join(dir, '.tmp-loop-last', 'x'), 'tmp\n', 'utf-8');
+  }
+  return dir;
+}
+
+function cpFallbackCopyFailureCases() {
+  return [
+    {
+      name: 'top-level file',
+      failBasenames: ['README.md'],
+      build: () => {
+        const dir = buildCpFallbackLoopFixture({ topLevelFile: 'README.md', withDocs: false });
+        return dir;
+      },
+    },
+    {
+      name: 'top-level dotfile',
+      failBasenames: ['.pg-top-dot'],
+      build: () => buildCpFallbackLoopFixture({ topDot: '.pg-top-dot', withDocs: false }),
+    },
+    {
+      name: 'docs file',
+      failBasenames: [otherDocName],
+      build: () => buildCpFallbackLoopFixture(),
+    },
+    {
+      name: 'docs dotfile',
+      failBasenames: ['.fixture-dot'],
+      build: () => buildCpFallbackLoopFixture(),
+    },
+  ];
+}
+
+for (const copyCase of cpFallbackCopyFailureCases()) {
+  test(`instantiate.sh cp fallback fails on ${copyCase.name} copy error`, () => {
+    const sourceDir = copyCase.build();
+    const targetDir = mkdtemp();
+    let cpMeta;
+    try {
+      const { err, cpFallbackMeta } = runInstantiateExpectFailure(sourceDir, targetDir, '--no-verify', {
+        cpFallback: { failBasenames: copyCase.failBasenames },
+      });
+      cpMeta = cpFallbackMeta;
+      const stderr = err.stderr || '';
+      assert.match(stderr, /cp: simulated failure/, `${copyCase.name}: stderr mentions cp failure`);
+    } finally {
+      fs.rmSync(targetDir, { recursive: true, force: true });
+      fs.rmSync(sourceDir, { recursive: true, force: true });
+      if (cpMeta?.binDir) fs.rmSync(cpMeta.binDir, { recursive: true, force: true });
+    }
+  });
+}
+
+test('instantiate.sh cp fallback succeeds when last top-level entry is skipped node_modules', () => {
+  const sourceDir = buildCpFallbackLoopFixture({ withNodeModulesLast: true, withDocs: false });
+  const targetDir = mkdtemp();
+  let cpMeta;
+  try {
+    cpMeta = runInstantiate(sourceDir, targetDir, '--no-verify', { cpFallback: true });
+    assert.ok(fs.existsSync(path.join(targetDir, 'aaa-before-nm.txt')), 'file before node_modules copied');
+    assert.ok(!fs.existsSync(path.join(targetDir, 'node_modules')), 'node_modules skipped');
+  } finally {
+    fs.rmSync(targetDir, { recursive: true, force: true });
+    fs.rmSync(sourceDir, { recursive: true, force: true });
+    if (cpMeta?.binDir) fs.rmSync(cpMeta.binDir, { recursive: true, force: true });
+  }
+});
+
+test('instantiate.sh cp fallback succeeds when docs only contains skipped design', () => {
+  const sourceDir = buildCpFallbackLoopFixture({ docsDesignOnly: true });
+  const targetDir = mkdtemp();
+  let cpMeta;
+  try {
+    cpMeta = runInstantiate(sourceDir, targetDir, '--no-verify', { cpFallback: true });
+    assert.ok(fs.existsSync(path.join(targetDir, 'docs')), 'docs directory created');
+    assert.ok(!fs.existsSync(path.join(targetDir, 'docs', 'design', 'only.md')), 'design not copied');
+  } finally {
+    fs.rmSync(targetDir, { recursive: true, force: true });
+    fs.rmSync(sourceDir, { recursive: true, force: true });
+    if (cpMeta?.binDir) fs.rmSync(cpMeta.binDir, { recursive: true, force: true });
+  }
+});
+
+test('instantiate.sh cp fallback succeeds when last dotfile loop entry is skipped .tmp-*', () => {
+  const sourceDir = buildCpFallbackLoopFixture({ tmpDotLast: true, withDocs: false });
+  const targetDir = mkdtemp();
+  let cpMeta;
+  try {
+    cpMeta = runInstantiate(sourceDir, targetDir, '--no-verify', { cpFallback: true });
+    assert.ok(!fs.existsSync(path.join(targetDir, '.tmp-loop-last')), '.tmp-* skipped');
+    assert.ok(fs.existsSync(path.join(targetDir, 'package.json')), 'ordinary files still copied');
+  } finally {
+    fs.rmSync(targetDir, { recursive: true, force: true });
+    fs.rmSync(sourceDir, { recursive: true, force: true });
+    if (cpMeta?.binDir) fs.rmSync(cpMeta.binDir, { recursive: true, force: true });
+  }
+});
+
+test('instantiate.sh cp fallback with empty docs directory', () => {
+  const sourceDir = buildCpFallbackLoopFixture({ withDocs: false });
+  fs.mkdirSync(path.join(sourceDir, 'docs'), { recursive: true });
+  const targetDir = mkdtemp();
+  let cpMeta;
+  try {
+    cpMeta = runInstantiate(sourceDir, targetDir, '--no-verify', { cpFallback: true });
+    assert.ok(fs.existsSync(path.join(targetDir, 'docs')), 'empty docs dir copied');
+    assert.strictEqual(fs.readdirSync(path.join(targetDir, 'docs')).length, 0, 'docs remains empty');
   } finally {
     fs.rmSync(targetDir, { recursive: true, force: true });
     fs.rmSync(sourceDir, { recursive: true, force: true });
