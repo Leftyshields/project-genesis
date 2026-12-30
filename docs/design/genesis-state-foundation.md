@@ -8,7 +8,7 @@ Reviewable architecture for how Genesis knows where a **project** and its **work
 
 **Constraint (ratified):** [D4](multiplayer-open-decisions.md#d4-architecture-for-one-or-more-creators) requires one internal architecture for one or more creators, with collaboration optional in the experience, familiar single-creator workflows, and a safe upgrade path.
 
-**Agreed requirement (Brian, Dec 30, 2026):** Genesis should support taking an idea through ideation and full project specification as epics, phases and stories, then developing those stories sequentially, one after another. Recorded as intake A14.
+**Agreed requirement (Brian, Dec 30, 2026):** Genesis should support taking an idea through ideation and full project specification as epics, phases and stories, then developing those stories one after another. Recorded as intake A14.
 
 **Design standard (proposal):** Genesis must never report a state, completion, or approval that it cannot substantiate (ChatGPT's review, Dec 30, 2026).
 
@@ -87,13 +87,13 @@ R1 to R5 in this document are the required changes from ChatGPT's State Foundati
 | Dimension | Example values |
 | --------- | ---------------- |
 | Project lifecycle | `greenfield`, `initial_development`, `operational` |
-| Project planning position | `greenfield`, `ideation_underway`, `product_definition_underway`, `backlog_established` (agent-facing; proposal) |
+| `planning_position` | `greenfield`, `ideation_underway`, `product_definition_underway`, `backlog_established` (agent-facing; proposal) |
 | Work item status | `draft`, `active`, `waiting`, `blocked`, `completed` |
 | Workflow position | One of the nine step names (`STEP_ORDER`), or `none` when no engineering step is active |
 | Project health | `unknown`, `green`, `degraded`, `failing` |
 | Execution mode | `interactive`, `autonomous` |
 
-While a story is in Story Development, treat **story underway** via work item status and workflow position. When `project_planning_position` is `backlog_established` and no story run is active, the agent selects the next eligible story. **Operational** lifecycle with an established backlog matches continuing existing work or capturing new requirements (A14).
+While a story is underway, work item status and workflow position show its progress. When `planning_position` is `backlog_established` and no story is active, the agent selects the next eligible story. In an `operational` project, the agent continues existing work or captures new requirements (see section B).
 
 - A new Capture for a **story** does **not** demote project lifecycle from `operational` to `initial_development`.
 - Completing Postmortem for one work item marks **that item** completed; moving the project to `operational` requires **explicit baseline acceptance** and recorded evidence (OPEN: exact criteria and artifacts).
@@ -189,13 +189,13 @@ Phases group stories within an epic or coordinate delivery across epics. Epics a
 
 Required change B. Suggested agent behavior by project situation:
 
-| Project planning position | Suggested agent behavior |
-| ------------------------- | ------------------------ |
+| Project situation | Suggested agent behavior |
+| ----------------- | ------------------------ |
 | Greenfield | Begin ideation or Project Definition |
 | Ideation underway | Resume brainstorming |
 | Product definition underway | Continue refining requirements |
 | Backlog established | Select the next eligible story |
-| (story active) | Resume Story Development nine-step workflow |
+| Story underway | Resume Story Development nine-step workflow |
 | Operational lifecycle | Continue existing stories or capture new requirements |
 
 Existing projects with established product context and backlog may **skip** initial Project Definition and enter backlog-aware story selection (ChatGPT's planning feedback, Dec 30, 2026).
@@ -370,8 +370,8 @@ Project Definition, backlog, Story Development (nine steps), next-story selectio
 
 ```mermaid
 flowchart TB
-  PD[Project Definition ideation through roadmap approval]
-  BL[Approved backlog priorities dependencies criteria]
+  PD["Project Definition: ideation through roadmap approval"]
+  BL["Approved backlog: priorities, dependencies, criteria"]
   subgraph SD [Story Development nine-step loop]
     direction LR
     C[Capture] --> E[Explore] --> D[Design] --> P[Create Plan]
@@ -385,7 +385,7 @@ flowchart TB
   PM --> NS
   PD -.->|material conflict| R
   SD -.->|material conflict| R
-  R --> Resume[Resume aligned position]
+  R --> Resume[Resume at recovery position]
   R --> Revisit[Revisit earliest affected checkpoint]
   Resume -.-> PD
   Resume -.-> SD
@@ -393,7 +393,7 @@ flowchart TB
   Revisit -.->|invalidate downstream| PD
 ```
 
-Existing projects with backlog may skip **PD** and start at **BL** or **NS** (ChatGPT's planning feedback, Dec 30, 2026).
+Existing projects with an established backlog may skip Project Definition and start from the approved backlog.
 
 ---
 
@@ -435,7 +435,7 @@ stateDiagram-v2
 
 ## v1 implementation settlement (proposal)
 
-Items to settle before or during State Foundation v1 (reviewer notes, Dec 30, 2026):
+Items to settle for v1 implementation (proposal):
 
 - **Durable writes:** Persist state before advertising step completion; support crash recovery to last durable checkpoint.
 - **Atomic revision:** Check-and-write transitions with safe retries (State Foundation R3).

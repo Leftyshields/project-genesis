@@ -22,7 +22,7 @@ Order recommended by ChatGPT's review, accepted by Brian on Dec 30, 2026. ChatGP
 | 8 | D3 Invocation | Adopt "Enter Genesis Mode" while keeping existing commands. |
 | 9 | D9 Implementation ownership | Coding agent implements, independent agent reviews, creator authorizes material decisions. |
 
-D10 to D17 were added by the review without a priority. Their place in this order is OPEN.
+D10 to D17 were added by the review without a priority. Their place in this order is OPEN. D18 was added later by ChatGPT's planning feedback; its place is also OPEN.
 
 ---
 
@@ -122,7 +122,7 @@ ChatGPT's Dec 30, 2026 guidance proposed grouping the other decisions by depende
 | 6 | D15, D17 | Migration and cross-agent compatibility |
 | 7 | D2, D16 | Collective learning and upstream evolution |
 
-Migration and compatibility requirements should inform every phase, even though their full implementation comes later. D9, implementation and review ownership, applies throughout.
+Migration and compatibility requirements should inform every phase, even though their full implementation comes later. D9, implementation and review ownership, applies throughout. D18 was added later by ChatGPT's planning feedback; its place is also OPEN.
 
 ---
 
