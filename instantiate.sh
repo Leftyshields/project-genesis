@@ -105,7 +105,7 @@ if command -v rsync >/dev/null 2>&1; then
     --exclude='.tmp-*' \
     --exclude='node_modules' \
     --exclude='/docs/design/' \
-    --exclude='.genesis/project/' \
+    --exclude='/.genesis/project/' \
     "$SOURCE/" "$TARGET/"
 else
   # Fallback: copy top level, skipping docs/design (never copy then delete in target)
@@ -150,6 +150,16 @@ else
       case "$name" in
         .git|.logs|.ai) continue ;;
         .tmp-*) continue ;;
+        .genesis)
+          mkdir -p "$TARGET/.genesis"
+          for gitem in "$SOURCE/.genesis"/*; do
+            [ -e "$gitem" ] || continue
+            gname=$(basename "$gitem")
+            [ "$gname" = "project" ] && continue
+            cp -r "$gitem" "$TARGET/.genesis/" 2>/dev/null || true
+          done
+          continue
+          ;;
       esac
       cp -r "$f" "$TARGET/"
     done 2>/dev/null || true

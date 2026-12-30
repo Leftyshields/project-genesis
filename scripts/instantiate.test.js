@@ -17,6 +17,7 @@ const scriptPath = path.join(repoRoot, 'instantiate.sh');
 const intakeName = 'multiplayer-intake.md';
 const intakeRel = path.join('docs', 'design', intakeName);
 const otherDocName = 'fixture-other.md';
+const projectStateRel = path.join('.genesis', 'project', 'project.json');
 
 function mkdtemp(prefix = 'pg-instantiate-test-') {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -39,6 +40,12 @@ function buildDesignExcludeFixture() {
   );
   fs.writeFileSync(path.join(dir, 'docs', otherDocName), 'fixture-other-doc\n', 'utf-8');
   fs.writeFileSync(path.join(dir, 'docs', '.fixture-dot'), 'dot\n', 'utf-8');
+  fs.mkdirSync(path.join(dir, '.genesis', 'project', 'work_items'), { recursive: true });
+  fs.writeFileSync(
+    path.join(dir, projectStateRel),
+    `${JSON.stringify({ schema_version: '1.0.0', project_id: 'proj_fixture', revision: 0 }, null, 2)}\n`,
+    'utf-8'
+  );
   return dir;
 }
 
@@ -105,6 +112,13 @@ function buildExcludedSourceFixture() {
   return dir;
 }
 
+function assertNoProjectStateCopied(targetDir, label) {
+  assert.ok(
+    !fs.existsSync(path.join(targetDir, projectStateRel)),
+    `${label}: .genesis/project/ must not be copied`
+  );
+}
+
 function assertNoIntakeCopied(targetDir, label) {
   assert.ok(
     fs.existsSync(path.join(targetDir, 'docs', otherDocName)),
@@ -161,6 +175,7 @@ test('instantiate.sh rsync path excludes docs/design', () => {
   try {
     runInstantiate(sourceDir, targetDir, '--no-verify');
     assertNoIntakeCopied(targetDir, 'rsync path');
+    assertNoProjectStateCopied(targetDir, 'rsync path');
   } finally {
     fs.rmSync(targetDir, { recursive: true, force: true });
     fs.rmSync(sourceDir, { recursive: true, force: true });
@@ -175,6 +190,34 @@ test('instantiate.sh cp fallback excludes docs/design', () => {
     cpMeta = runInstantiate(sourceDir, targetDir, '--no-verify', { cpFallback: true });
     assert.ok(cpMeta && fs.existsSync(cpMeta.proofFile), 'cp fallback branch ran (not rsync)');
     assertNoIntakeCopied(targetDir, 'cp fallback');
+    assertNoProjectStateCopied(targetDir, 'cp fallback');
+  } finally {
+    fs.rmSync(targetDir, { recursive: true, force: true });
+    fs.rmSync(sourceDir, { recursive: true, force: true });
+    if (cpMeta?.binDir) fs.rmSync(cpMeta.binDir, { recursive: true, force: true });
+  }
+});
+
+test('instantiate.sh rsync path excludes .genesis/project', () => {
+  const sourceDir = buildDesignExcludeFixture();
+  const targetDir = mkdtemp();
+  try {
+    runInstantiate(sourceDir, targetDir, '--no-verify');
+    assertNoProjectStateCopied(targetDir, 'rsync path');
+  } finally {
+    fs.rmSync(targetDir, { recursive: true, force: true });
+    fs.rmSync(sourceDir, { recursive: true, force: true });
+  }
+});
+
+test('instantiate.sh cp fallback excludes .genesis/project', () => {
+  const sourceDir = buildDesignExcludeFixture();
+  const targetDir = mkdtemp();
+  let cpMeta;
+  try {
+    cpMeta = runInstantiate(sourceDir, targetDir, '--no-verify', { cpFallback: true });
+    assert.ok(cpMeta && fs.existsSync(cpMeta.proofFile), 'cp fallback branch ran (not rsync)');
+    assertNoProjectStateCopied(targetDir, 'cp fallback');
   } finally {
     fs.rmSync(targetDir, { recursive: true, force: true });
     fs.rmSync(sourceDir, { recursive: true, force: true });
