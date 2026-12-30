@@ -2,7 +2,7 @@
 
 This record holds design input for **multiplayer Genesis** (multi creator mode and collective evolution). It separates statements Brian agreed to (with turn numbers from the December 2026 intake capture) from proposals that ChatGPT offered but Brian did not choose. It maps those elements onto files that already exist in this repository and points to open decisions in `docs/design/multiplayer-open-decisions.md`.
 
-Nothing in this document authorizes implementation. Runtime behavior, commands, schemas, and workflows on `main` are unchanged.
+Nothing in this document authorizes implementation. Apart from keeping `docs/design/` out of `instantiate.sh`, runtime behavior, commands, schemas, and workflows on `main` are unchanged.
 
 **Parent Capture:** GitHub issue [#31](https://github.com/Leftyshields/project-genesis/issues/31), *EPH-20261229-MC01: Multiplayer Genesis, Multi-Creator Mode and Collective Evolution*. The next Genesis run on that issue should treat this intake file and the open decisions register as Explore / Design inputs. Where this record and issue #31 disagree on what Brian agreed to, this record follows Brian's own turns.
 
@@ -43,7 +43,7 @@ Per ChatGPT's review, accepted by Brian on Dec 30, 2026, a question can still in
 | A10 | Agreed requirement | "Great let's add all that. And design concurrent development process next." | 26 | Scope: the nine gaps ChatGPT listed in turn 25 are in scope (concurrent execution, decision deadlocks, creator lifecycle, shared project awareness, framework version management, cross agent consistency, recovery and continuity, measuring self improvement, testing Genesis itself). | Any solution for them, including the concurrent design written after this message. |
 | A11 | Agreed requirement | "Good. Consistency with the original vision is what I want." | 28 | Constraint: stay consistent with the original Genesis vision. | The five contracts or "state first". |
 | A12 | Agreed requirement | Quoted: "There's something particularly fitting about using Genesis to build the next generation of Genesis." then "This ^^" | 30 | Endorses using Genesis to build the next Genesis. | The five stage adoption plan that followed. |
-| A13 | Agreed requirement | "Okay let's do it" | 31 | Starts the effort to use Genesis to build the next Genesis. | Issue #31 contents, the eight milestone roadmap and the suggested instruction, which all came after it. D1 records governance as a Working direction with decision type mapping still OPEN per ChatGPT's review, accepted by Brian on Dec 30, 2026; upstream contribution mode (D2) stays open. It directly followed the turn 30 five stage plan, so whether Brian adopted each later stage is ambiguous; treat those stages as proposed until Brian confirms. |
+| A13 | Agreed requirement | "Okay let's do it" | 31 | Starts the effort to use Genesis to build the next Genesis. | Issue #31 contents, the eight milestone roadmap and the suggested instruction, which all came after it. It directly followed the turn 30 five stage plan, so whether Brian adopted each later stage is ambiguous; treat those stages as proposed until Brian confirms. D1 records governance as a Working direction with decision type mapping still OPEN per ChatGPT's review, accepted by Brian on Dec 30, 2026; upstream contribution mode (D2) stays open. |
 
 ### Requested or asked
 
@@ -169,7 +169,7 @@ How this sketch maps onto the existing nine step sequence is OPEN.
 
 ## Mapping onto existing Genesis files
 
-Reuse means the existing file already does the job today. Extend means a later slice would add to it. New means no file exists yet. This intake slice only adds documentation; "extend" and "new" rows describe later work.
+Reuse means the existing file already does the job today. Extend means a later slice would add to it. New means no file exists yet. Apart from keeping `docs/design/` out of `instantiate.sh`, this intake slice only adds documentation; "extend" and "new" rows describe later work.
 
 | Design element | Existing path | Fit | First slice action |
 |----------------|---------------|-----|-------------------|
@@ -211,4 +211,4 @@ Reuse means the existing file already does the job today. Extend means a later s
 | Migration and framework upgrades | R4 makes upgrade a requirement; design depends on D4 (Working direction to ratify), D7 and D15. |
 | Measuring human experience criteria H1 to H6 | Needs the related features built; sample sizes and time limits are set per slice. |
 | Real second creator pilot | Later milestone; needs the above. |
-| Editing issue #31 | Out of scope for the intake docs slice. |
+| Editing issue #31 | Out of scope for this intake slice (documentation plus `docs/design/` exclude on `instantiate.sh` only). |
