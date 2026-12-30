@@ -118,10 +118,18 @@ else
           [ -e "$docitem" ] || continue
           docname=$(basename "$docitem")
           [ "$docname" = "design" ] && continue
-          cp -r "$docitem" "$TARGET/docs/"
+          cp -r "$docitem" "$TARGET/docs/" 2>/dev/null || true
+        done
+        for docitem in "$SOURCE/docs"/.*; do
+          [ -e "$docitem" ] || continue
+          docname=$(basename "$docitem")
+          [ "$docname" = "." ] && continue
+          [ "$docname" = ".." ] && continue
+          [ "$docname" = "design" ] && continue
+          cp -r "$docitem" "$TARGET/docs/" 2>/dev/null || true
         done
       else
-        cp -r "$item" "$TARGET/"
+        cp -r "$item" "$TARGET/" 2>/dev/null || true
       fi
     done
     for f in "$SOURCE"/.*; do
