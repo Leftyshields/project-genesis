@@ -2,17 +2,17 @@
 
 Register of decisions for multiplayer Genesis. Recommendations below are suggestions only. None are requirements until Brian chooses and records a decision.
 
-Review update: ChatGPT's review, accepted by Brian on Dec 30, 2026, reframed D1 and D4, updated several recommendations, added D10 to D17, and set a decision order. D1 is a Working direction with decision type mapping still OPEN. D4 is a Working direction to be ratified by Brian before runtime design. Other recommendations remain suggestions, and other decisions stay OPEN until Brian records a choice.
+Review update: ChatGPT's review, accepted by Brian on Dec 30, 2026, reframed D1 and D4, updated several recommendations, added D10 to D17, and set a decision order. D1 is a Working direction with decision type mapping still OPEN. That review initially recorded D4 as a Working direction pending ratification; Brian ratified D4 on Dec 30, 2026 (see D4). Other recommendations remain suggestions, and other decisions stay OPEN until Brian records a choice.
 
 Related intake: `docs/design/multiplayer-intake.md`. Parent Capture: issue #31.
 
 ## Decision order
 
-Order recommended by ChatGPT's review, accepted by Brian on Dec 30, 2026. ChatGPT placed D4 first because it has the largest effect on state, governance, migration, runtime and backward compatibility. ChatGPT said to settle D4 before runtime design begins.
+Order recommended by ChatGPT's review, accepted by Brian on Dec 30, 2026. ChatGPT placed D4 first because it has the largest effect on state, governance, migration, runtime and backward compatibility. Brian ratified D4 on Dec 30, 2026.
 
 | Priority | Decision | Review recommendation |
 |----------|----------|------------------------|
-| 1 | D4 Architecture | One internal model for one or more creators; collaboration optional in the experience. |
+| 1 | D4 Architecture | Ratified: one internal model for one or more creators; collaboration optional in the experience. |
 | 2 | D7 Shared context | Versioned authoritative project context, separate from private local context and framework Genome configuration. |
 | 3 | D6 Agent relationship | Native agent as conversational interface; Genesis as governing protocol with enforceable runtime contracts. |
 | 4 | D1 Governance | Configurable authority by decision type; no universal approval model. |
@@ -90,9 +90,9 @@ How a collaborator enters genesis mode in their agent.
 
 ## D4. Architecture for one or more creators
 
-**Status:** Working direction: (c). To be ratified by Brian before runtime design.
+**Status:** Ratified by Brian on Dec 30, 2026: (c).
 
-How single creator and multi creator projects relate. ChatGPT's review, accepted by Brian on Dec 30, 2026, found the earlier choice between a unified model and an optional layer was a false choice.
+How single creator and multi creator projects relate. ChatGPT's review, accepted by Brian on Dec 30, 2026, found the earlier choice between a unified model and an optional layer was a false choice. That review recommended (c) as a Working direction pending ratification; Brian ratified it on Dec 30, 2026.
 
 **Options:**
 
@@ -102,7 +102,27 @@ How single creator and multi creator projects relate. ChatGPT's review, accepted
 
 (c) One internal architecture supporting one to N creators, with collaboration optional in the experience and existing single creator workflows kept familiar. Backward compatibility does not need two architectures.
 
-**Recommendation** (ChatGPT's review, accepted by Brian on Dec 30, 2026): (c). Earlier recommendation (b) is superseded. ChatGPT recommended settling D4 before runtime design.
+**Decision** (ratified by Brian on Dec 30, 2026): Genesis will use one internal architecture supporting one or more creators, while preserving existing single-creator workflows, minimizing interaction overhead and providing a safe upgrade path for existing projects.
+
+Ratifying this establishes an architectural constraint without prematurely selecting a storage technology, runtime implementation or collaboration mechanism.
+
+**Prior recommendation** (ChatGPT's review, accepted by Brian on Dec 30, 2026): (c). Earlier recommendation (b) is superseded.
+
+### Dependency phases (proposal)
+
+ChatGPT's Dec 30, 2026 guidance proposed grouping the other decisions by dependency rather than deciding everything upfront. The phases are a planning proposal; only D4 is ratified here.
+
+| Phase | Decisions | Focus |
+| ----- | --------- | ----- |
+| 1 | D4 | Foundational architecture |
+| 2 | D7, D11, D6, D12 | State, context and runtime boundaries |
+| 3 | D14, D1, D5, D10 | Identity, governance and reconciliation |
+| 4 | D3, D8 | Conversational experience and execution modes |
+| 5 | D13 | Concurrent development |
+| 6 | D15, D17 | Migration and cross-agent compatibility |
+| 7 | D2, D16 | Collective learning and upstream evolution |
+
+Migration and compatibility requirements should inform every phase, even though their full implementation comes later. D9, implementation and review ownership, applies throughout.
 
 ---
 
@@ -138,6 +158,8 @@ Whether the coding agent talks to Genesis or becomes Genesis.
 
 **Recommendation** (ChatGPT's review, accepted by Brian on Dec 30, 2026): (a) the native agent is the conversational interface, and Genesis is the governing protocol with enforceable runtime contracts. Brian named both options in turn 18.
 
+**State Foundation proposal** (OPEN; see `docs/design/genesis-state-foundation.md`): Agents produce and edit artifacts via commands; only the orchestrator (`scripts/genesis-run.js` or successor) records step completion. Agents must not treat chat agreement as gate passage.
+
 ---
 
 ## D7. Where shared project context lives
@@ -157,6 +179,8 @@ Where durable multi creator project context is stored in the repo.
 (d) Versioned authoritative project context, separate from private local context and from framework Genome configuration.
 
 **Recommendation** (ChatGPT's review, accepted by Brian on Dec 30, 2026): (d). Earlier recommendation (c) is superseded. The exact location and layout stay OPEN.
+
+**State Foundation proposal** (OPEN; see `docs/design/genesis-state-foundation.md`): Committed lifecycle and intent under a new path such as `.genesis/project/` (name OPEN); `.ai/context/` stays private and gitignored; `.genome/` stays framework configuration only.
 
 ---
 
@@ -212,6 +236,8 @@ Defines how individual captures become approved collective intent.
 
 Related: R1.
 
+**State Foundation input** (OPEN; see Reconcile section in `docs/design/genesis-state-foundation.md`): ChatGPT guidance on Dec 30, 2026 distinguishes Checkpoint from Reconcile; initial Reconcile between Capture and Explore when collective intent is needed; callable from any of the nine steps; independent of routine checkpoints; autonomous mode never bypasses required governance; solo creator may use the same mechanism when contradicting approved intent. Artifact and approval contract still OPEN.
+
 ---
 
 ## D11. Authoritative state management
@@ -226,6 +252,8 @@ Determines how distributed agents maintain consistent state and prevent race con
 
 Related: R2, D7.
 
+**State Foundation proposal** (OPEN; see `docs/design/genesis-state-foundation.md`): The genesis orchestrator remains the single writer for step transitions; agents invoke `step-complete` / `halt`. Committed state uses versioning (details OPEN) so conflicting writes fail gates instead of silently overwriting.
+
 ---
 
 ## D12. Runtime enforcement boundary
@@ -239,6 +267,8 @@ Defines what agents decide versus what deterministic code enforces.
 **Recommendation:** None yet. ChatGPT's review added this decision without recommending an answer.
 
 Related: R6, D6.
+
+**State Foundation proposal** (OPEN; see `docs/design/genesis-state-foundation.md`): Code enforces order, artifacts, issue ID match, halt, and mode rules; agents handle content. Settle D12 with D14 before autonomous routine work depends on authorization. Skipping explanations must not skip approval or consent.
 
 ---
 

@@ -8,7 +8,7 @@ Nothing in this document authorizes implementation. Apart from keeping `docs/des
 
 ## Review update
 
-> On December 30, 2026, ChatGPT reviewed this PR at `f21a079`, and Brian accepted all of that feedback. Changes from the review are marked "ChatGPT's review, accepted by Brian on Dec 30, 2026". Those marks record acceptance of review feedback, not earlier agreement in the intake conversation. D1 and D4 record the review's direction as a Working direction. Other decisions the review left as recommendations stay OPEN.
+> On December 30, 2026, ChatGPT reviewed this PR at `f21a079`, and Brian accepted all of that feedback. Changes from the review are marked "ChatGPT's review, accepted by Brian on Dec 30, 2026". Those marks record acceptance of review feedback, not earlier agreement in the intake conversation. D1 records the review's direction as a Working direction. D4 was recorded that way in the review; Brian ratified D4 on Dec 30, 2026 (see `multiplayer-open-decisions.md` D4). Other decisions the review left as recommendations stay OPEN.
 
 ## Classification
 
@@ -51,7 +51,7 @@ Brian's questions are listed here with the category each now carries:
 
 | Turn | Request (summary) | Category now | Source |
 |------|-------------------|--------------|--------|
-| 3 | Whether the framework could extend for multi creator mode on top of existing single creator. | Working direction (D4) | ChatGPT's review, accepted by Brian on Dec 30, 2026 |
+| 3 | Whether the framework could extend for multi creator mode on top of existing single creator. | Ratified (D4, Brian Dec 30, 2026); review had classified as Working direction | ChatGPT's review, accepted by Brian on Dec 30, 2026 |
 | 4 | How to facilitate vision differences. | Unchanged: question asking how to facilitate vision differences; the method stays a Proposed solution | Not reclassified by the review |
 | 5, 6, 7, 11 | Walkthroughs (two creator scenario, discussion and approval, GitHub flow, instantiation). | Proposed solution (walkthroughs requested) | Unchanged |
 | 9 (Capture Issues) | Whether the inputs would be Capture Issues. | Working direction (R1) | ChatGPT's review, accepted by Brian on Dec 30, 2026 |
@@ -59,7 +59,7 @@ Brian's questions are listed here with the category each now carries:
 | 13 | Whether plan, build and validate would run in autonomous mode. | Proposed solution | Unchanged |
 | 14 | What happens after day 0 when new requirements arrive. "That covers day 0" does not approve earlier turns. | Unchanged: question about later requirements; routing stays a Proposed solution | Not reclassified by the review |
 | 15 | Whether day 0 and day 2 context would become context files in the repo. | Agreed requirement via A3 (shared repo context) | Already recorded in A3 |
-| 16 | Whether single contributor mode must fit the new system and whether an existing project could upgrade to multi contributor. | Agreed requirement: existing projects can be upgraded to collaboration (R4); architecture is a Working direction (D4) | ChatGPT's review, accepted by Brian on Dec 30, 2026 |
+| 16 | Whether single contributor mode must fit the new system and whether an existing project could upgrade to multi contributor. | Agreed requirement: existing projects can be upgraded to collaboration (R4); architecture ratified in D4 (Brian, Dec 30, 2026) | ChatGPT's review, accepted by Brian on Dec 30, 2026 |
 | 18 | Concern that "how involved" is an important decision users may not understand, including whether they can switch modes. | Agreed requirement: creators must understand mode implications and whether modes can switch (R3); switching mechanics stay Open decision (D8) | ChatGPT's review, accepted by Brian on Dec 30, 2026 |
 | 19 | What instantiation language would put the agent into genesis mode. | Open decision (D3) | Unchanged |
 | 20 | Whether the agent should know process position and offer options (stated as questions). | Agreed requirement: state awareness across greenfield, mid process resume and Day 2 (R2) | ChatGPT's review, accepted by Brian on Dec 30, 2026 |
@@ -83,7 +83,7 @@ Reclassifications from ChatGPT's review, accepted by Brian on Dec 30, 2026:
 
 Each item below is **Proposed, not decided by Brian** (Proposed solution) (intake turn in parentheses).
 
-- **Proposed, not decided by Brian:** Creator Collective as an optional layer, single creator as default (turns 3, 7); later, one creator as a collective of one (turn 16). D4 now records ChatGPT's review direction: one internal architecture for one or more creators, with collaboration optional in the experience. D4 records this as a Working direction.
+- **Proposed, not decided by Brian:** Creator Collective as an optional layer, single creator as default (turns 3, 7); later, one creator as a collective of one (turn 16). **Ratified (D4, Brian Dec 30, 2026):** one internal architecture for one or more creators, with collaboration optional in the experience, preserving familiar single-creator workflows and a safe upgrade path.
 - **Proposed, not decided by Brian:** AI as neutral facilitator; three levels of agreement (turn 4).
 - **Proposed, not decided by Brian:** Decision Room and Decision Issue; web, CLI and GitHub interfaces (turn 6).
 - **Proposed, not decided by Brian:** Versioned consensus, where a change invalidates earlier approvals (turns 6, 7, 11).
@@ -110,7 +110,7 @@ Issue #31 is a useful parent Capture, but it states many ChatGPT proposals as re
 
 | Issue #31 wording | Status from Brian's turns |
 |-------------------|---------------------------|
-| "One creator is the simplest case of N creators; do not fork the framework" under "Non-negotiable architectural intent" | **Proposed, not decided by Brian** (turn 16). D4 is a Working direction to be ratified by Brian before runtime design. ChatGPT's review, accepted by Brian on Dec 30, 2026, recommends one internal architecture for one or more creators with optional collaboration. |
+| "One creator is the simplest case of N creators; do not fork the framework" under "Non-negotiable architectural intent" | Turn 16 did not ratify this wording. **Ratified in D4** (Brian, Dec 30, 2026): one internal architecture for one or more creators with optional collaboration. ChatGPT's review had recommended that as a Working direction pending ratification. |
 | "One discoverable invocation: "Enter Genesis Mode."" | **Proposed, not decided by Brian** (turn 19). Open decision D3. |
 | "Capture readiness gate ... Support unanimous, quorum, delegated and advisory participation" | **Proposed, not decided by Brian** (turn 12). D1 is a Working direction with decision type mapping still OPEN per ChatGPT's review, accepted by Brian on Dec 30, 2026; D5 is OPEN. |
 | "Native agents ... deterministic runtime contracts govern identity, state, authorization, coordination and learning" | Native agents: agreed (A5). The five contracts: **Proposed, not decided by Brian** (turn 28). |
@@ -201,14 +201,14 @@ Reuse means the existing file already does the job today. Extend means a later s
 
 | Deferred topic | Why deferred |
 |----------------|--------------|
-| Durable shared state and checkpoints | Needs D7 and design review first. Changes behavior. |
+| Durable shared state and checkpoints | Spec drafted in `docs/design/genesis-state-foundation.md`; D7 OPEN. Implementation deferred. |
 | Runtime contracts (identity, state, governance, coordination, learning) | **Proposed, not decided by Brian** (turn 28). |
 | Governance, roles, readiness gate | D1 carries a Working direction; decision type mapping and D5 are OPEN. |
-| Reconcile and Join workflows | **Proposed, not decided by Brian**; depends on D1 (Working direction, mapping OPEN) and D4 (Working direction to ratify before runtime design). |
+| Reconcile and Join workflows | **Proposed, not decided by Brian**; depends on D1 (Working direction, mapping OPEN) and D4 (ratified Dec 30, 2026). |
 | Invocation, guided wizard, onboarding | D3 and D6 OPEN. Requirements A4, A5, A6 recorded for later. |
 | Concurrent development (claims, leases, collisions) | **Proposed, not decided by Brian** (turn 26). |
 | Collective learning and upstream PRs | D2 OPEN. Requirements A7 to A9 recorded. |
-| Migration and framework upgrades | R4 makes upgrade a requirement; design depends on D4 (Working direction to ratify), D7 and D15. |
+| Migration and framework upgrades | R4 makes upgrade a requirement; design depends on D4 (ratified Dec 30, 2026), D7 and D15. |
 | Measuring human experience criteria H1 to H6 | Needs the related features built; sample sizes and time limits are set per slice. |
 | Real second creator pilot | Later milestone; needs the above. |
 | Editing issue #31 | Out of scope for this intake slice (documentation plus `docs/design/` exclude on `instantiate.sh` only). |
