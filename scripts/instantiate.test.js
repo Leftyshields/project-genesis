@@ -29,6 +29,9 @@ function pathForCpFallback() {
       return true;
     }
   });
+  if (!parts.some((dir) => fs.existsSync(path.join(dir, 'sh')))) {
+    parts.unshift('/bin');
+  }
   assert.ok(parts.length > 0, 'need a PATH without rsync for cp fallback tests');
   return parts.join(path.delimiter);
 }
@@ -38,7 +41,7 @@ function runInstantiate(targetDir, extraArgs, options = {}) {
   if (options.cpFallback) {
     env.PATH = pathForCpFallback();
   }
-  execSync(`sh "${scriptPath}" "${repoRoot}" "${targetDir}" ${extraArgs}`, {
+  execSync(`/bin/sh "${scriptPath}" "${repoRoot}" "${targetDir}" ${extraArgs}`, {
     cwd: repoRoot,
     stdio: 'pipe',
     encoding: 'utf-8',
