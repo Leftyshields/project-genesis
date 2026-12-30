@@ -55,11 +55,7 @@ if [ ! -d "$SOURCE" ]; then
   echo "Error: source directory does not exist: $SOURCE"
   exit 1
 fi
-if [ ! -d "$SOURCE/.genome" ]; then
-  echo "Error: source does not look like Project Genesis (missing package.json or .genome/)."
-  exit 1
-fi
-if [ ! -f "$SOURCE/package.json" ] && [ ! -f "$SOURCE/!package.json" ]; then
+if [ ! -f "$SOURCE/package.json" ] || [ ! -d "$SOURCE/.genome" ]; then
   echo "Error: source does not look like Project Genesis (missing package.json or .genome/)."
   exit 1
 fi
