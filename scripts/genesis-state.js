@@ -15,6 +15,7 @@
  *   node scripts/genesis-state.js baseline record [--note text]
  *   node scripts/genesis-state.js migrate --work-item-id <id>
  *   node scripts/genesis-state.js migrate rollback
+ *   node scripts/genesis-state.js artifact-path <step>
  */
 
 const fs = require('fs');
@@ -126,6 +127,14 @@ if (require.main === module) {
       if (!workItemId) throw new Error('migrate requires --work-item-id');
       const result = genesis.migrateLegacyRunConfig(repoRoot, { work_item_id: workItemId });
       console.log(JSON.stringify(result, null, 2));
+    } else if (cmd === 'artifact-path') {
+      const stepName = argv[1];
+      if (!stepName) throw new Error('artifact-path requires step name');
+      const rel = genesis.artifactWritePath(repoRoot, stepName);
+      if (!rel) throw new Error(`No standard artifact for step: ${stepName}`);
+      const full = path.join(repoRoot, rel);
+      fs.mkdirSync(path.dirname(full), { recursive: true });
+      console.log(rel);
     } else {
       throw new Error(`Unknown command: ${cmd}`);
     }

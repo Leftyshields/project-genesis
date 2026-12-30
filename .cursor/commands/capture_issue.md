@@ -19,15 +19,14 @@ You MUST NOT:
 
 You MAY:
 
-* Write **exactly one file**:
-  `.ai/context/last_capture.md`
-* Create the directory `.ai/context/` **only if it does not exist**
+* Write **exactly one file** at the capture artifact path:
+  * If governed workflow is active, run `node scripts/genesis-state.js artifact-path capture` and write that path.
+  * Otherwise `.ai/context/last_capture.md`
+* Create parent directories for that path only if they do not exist
 
 **HARD GUARDRAIL**
 
-The ONLY file you are allowed to change is:
-
-* `.ai/context/last_capture.md`
+The ONLY file you are allowed to change is the capture artifact path above (one file).
 
 If any other file would be changed, **STOP** and instead output the markdown in chat only.
 

@@ -46,7 +46,7 @@ function genesisState() {
 
 function runConfigFilePath(repoRoot) {
   const gs = genesisState();
-  if (gs && gs.stateStorePresent(repoRoot)) {
+  if (gs && gs.projectWorkflowEngaged(repoRoot)) {
     return gs.resolveRunConfigPath(repoRoot);
   }
   return path.join(repoRoot, CONTEXT_DIR, RUN_CONFIG_FILE);
@@ -84,7 +84,8 @@ const STEP_ARTIFACTS = {
 /** @param {string} repoRoot @param {string} stepName */
 function effectiveStepArtifacts(repoRoot, stepName) {
   const gs = genesisState();
-  if (gs && gs.stateStorePresent(repoRoot) && gs.activeWorkItemId(repoRoot)) {
+  if (gs?.activeWorkItemId(repoRoot)) {
+    gs.promoteLegacyArtifactsForStep(repoRoot, stepName);
     const scoped = gs.resolveScopedStepArtifacts(repoRoot, stepName);
     if (scoped) return scoped;
   }
@@ -112,6 +113,14 @@ function contextPath(repoRoot, ...parts) {
 
 /** @param {string} repoRoot */
 function readRunConfig(repoRoot) {
+  const gs = genesisState();
+  if (gs?.projectWorkflowEngaged(repoRoot)) {
+    try {
+      gs.recoverRunState(repoRoot);
+    } catch {
+      /* best effort */
+    }
+  }
   const filePath = runConfigFilePath(repoRoot);
   if (!fs.existsSync(filePath)) return null;
   try {
@@ -203,10 +212,14 @@ function validateStepGate(repoRoot, stepName, options = {}) {
     throw new Error(`Unknown step: ${stepName}`);
   }
 
+  const gs = genesisState();
+  if (gs?.activeWorkItemId(repoRoot)) {
+    gs.promoteLegacyArtifactsForStep(repoRoot, stepName);
+  }
+
   const config = readRunConfig(repoRoot);
   const artifacts = mergeGateArtifacts(stepName, options.artifacts || [], repoRoot);
-  const gs = genesisState();
-  if (gs && gs.stateStorePresent(repoRoot) && gs.activeWorkItemId(repoRoot)) {
+  if (gs?.activeWorkItemId(repoRoot)) {
     for (const artifact of artifacts) {
       gs.assertArtifactInActiveScope(repoRoot, artifact.replace(/\\/g, '/'));
     }
@@ -255,6 +268,13 @@ function initRun(repoRoot, options = {}) {
   const gs = genesisState();
   if (gs) {
     gs.assertMayInitRun(repoRoot, options);
+    if (gs.projectWorkflowEngaged(repoRoot)) {
+      try {
+        gs.recoverRunState(repoRoot);
+      } catch {
+        /* best effort */
+      }
+    }
     if (options.preserveSteps === false) {
       options.force = true;
     }
@@ -359,6 +379,14 @@ function initRun(repoRoot, options = {}) {
  * @param {{ skipGateCheck?: boolean }} options
  */
 function stepComplete(repoRoot, stepName, artifacts = [], options = {}) {
+  const gsEarly = genesisState();
+  if (gsEarly?.projectWorkflowEngaged(repoRoot)) {
+    try {
+      gsEarly.recoverRunState(repoRoot);
+    } catch {
+      /* best effort */
+    }
+  }
   const config = readRunConfig(repoRoot);
   if (!config) {
     throw new Error('run_config.json missing; run `genesis-run.js init` first');
@@ -404,7 +432,7 @@ function stepComplete(repoRoot, stepName, artifacts = [], options = {}) {
   };
   config.steps.push(stepRecord);
 
-  if (gs && gs.stateStorePresent(repoRoot) && workItemId) {
+  if (gs && workItemId && gs.projectWorkflowEngaged(repoRoot)) {
     const persisted = gs.persistStepCompletion(repoRoot, {
       stepName,
       artifacts: recordedArtifacts,

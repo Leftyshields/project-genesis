@@ -46,6 +46,8 @@ Which do you want? Reply **autonomous** or **interactive**, or re-send with `--a
 
 ### 2. Initialize (first shell action — after mode is known)
 
+When the project store is governed (migration completed or a work item started via `genesis-state start-story` / `start-one-off`), use `node scripts/genesis-state.js status` and only `init` through those start commands. Step artifact writes should use `node scripts/genesis-state.js artifact-path <step>` (scoped paths). Legacy `.ai/context/` paths still work for slash commands; gates promote them into scope when needed.
+
 ```bash
 npm run genesis:run -- init [--autonomous|--interactive] [--reflect]
 npm run genesis:run -- status
