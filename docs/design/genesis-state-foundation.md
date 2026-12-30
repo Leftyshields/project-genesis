@@ -55,7 +55,6 @@ Independent **project lifecycle** and **work item activity**; distinct identifie
 
 - Acceptance scenarios (below) pass for a future implementation.
 - State design stays within ratified D4.
-- D7, D11, D6, D12, D10 remain OPEN in the register.
 
 ### Constraints
 
@@ -70,6 +69,8 @@ Independent **project lifecycle** and **work item activity**; distinct identifie
 Linked in [multiplayer-open-decisions.md](multiplayer-open-decisions.md): D7 layout, D11 concurrency contract, D6 agent API, D12 enforcement surface, D10 Reconcile artifacts.
 
 ---
+
+R1 to R5 in this document are the required changes from ChatGPT's State Foundation review. They are separate from R1 to R6 in `multiplayer-intake.md`.
 
 ## R1. Project lifecycle vs work item activity
 
@@ -243,7 +244,7 @@ Do not merge these into one conceptual "runtime" when assigning enforcement (D12
 
 ### Deterministic transitions
 
-Keep `STEP_ORDER`, `STEP_ARTIFACTS`, gate and halt semantics; add work-item scoping, revision checks (R3), R5 hardening, and reconciliation-driven rollback (R4, D10).
+Keep `STEP_ORDER`, `STEP_ARTIFACTS`, gate and halt semantics; add work-item scoping, revision checks (R3), R5 hardening, and reconciliation-driven rollback (see Halt vs Reconcile above, D10).
 
 ### Compatibility and migration
 
@@ -313,7 +314,7 @@ flowchart LR
 
 ## Work item state transition diagram
 
-_Status and workflow position (simplified example)._
+_Status and workflow position (simplified example of status)._
 
 ```mermaid
 stateDiagram-v2
@@ -324,7 +325,7 @@ stateDiagram-v2
   active --> blocked: halt or reconcile
   blocked --> active: halt cleared or reconcile resume
   blocked --> active: reconcile revisit rollback
-  active --> completed: postmortem plus closure criteria
+  active --> completed: postmortem completed
   completed --> [*]
 ```
 
@@ -375,7 +376,7 @@ Per ChatGPT's review, Dec 30, 2026 (replaces status-only stub slice).
 - Reconcile automation (D10 contract incomplete).
 - GitHub App or coordination service.
 
-Optional follow-ons (same review): machine-readable **next-actions** response for native agents (D6); preliminary **schema versioning and rollback** for shared state; document signaling/health/adaptation parallels to Organism runtime in a later doc slice.
+Optional follow-ons (same review): machine-readable **next-actions** response for native agents (D6); preliminary **schema versioning and rollback** for shared state; document signaling, health and governed adaptation parallels to Organism runtime in a later doc slice.
 
 ---
 

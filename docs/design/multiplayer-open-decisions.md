@@ -178,7 +178,7 @@ Where durable multi creator project context is stored in the repo.
 
 **Recommendation** (ChatGPT's review, accepted by Brian on Dec 30, 2026): (d). Earlier recommendation (c) is superseded. The exact location and layout stay OPEN.
 
-**Recommendation** (ChatGPT's review, Dec 30, 2026; State Foundation specification): Support `.genesis/project/` with explicit separation: **`.genome/`** framework blueprint and Organism configuration; **`.genesis/project/`** versioned project identity, approved intent, governance, and shared work state; **`.ai/context/`** private working context and local artifacts. Shared storage is for sufficient collaboration context, not unlimited accumulation. Secrets are never stored in committed shared context; content is scanned for secrets and private details before commit. Exact directory and schema layout stay OPEN.
+**Recommendation** (ChatGPT's review, Dec 30, 2026; State Foundation specification): Option (d). Support `.genesis/project/` with explicit separation: **`.genome/`** framework blueprint and Organism configuration; **`.genesis/project/`** versioned project identity, approved intent, governance, and shared work state; **`.ai/context/`** private working context and local artifacts. Shared storage is for sufficient collaboration context, not unlimited accumulation. Secrets are never stored in committed shared context; content is scanned for secrets and private details before commit. Exact directory and schema layout stay OPEN.
 
 ---
 
@@ -188,7 +188,7 @@ Where durable multi creator project context is stored in the repo.
 
 How much to explain the mode choice and whether users can switch mid run.
 
-R3 records that creators must understand mode implications and whether they can switch (ChatGPT's review, accepted by Brian on Dec 30, 2026). The mechanics stay OPEN here.
+R3 (intake) records that creators must understand mode implications and whether they can switch (ChatGPT's review, accepted by Brian on Dec 30, 2026). The mechanics stay OPEN here.
 
 **Options:**
 
@@ -230,7 +230,7 @@ Defines how individual captures become approved collective intent.
 
 **Options:** To be compared during design.
 
-**Recommendation** (ChatGPT's review, Dec 30, 2026; State Foundation specification): Endorse Reconcile placement in principle: callable from any nine steps; initial Reconcile between Capture and Explore when needed; independent of routine checkpoints; resume or **revisit** earliest affected checkpoint with downstream invalidation; durable **reconciliation record** instead of pause flags. Artifact and approval contract remain OPEN.
+**Recommendation** (ChatGPT's review, Dec 30, 2026; State Foundation specification): Endorse Reconcile placement in principle: callable from any of the nine steps; initial Reconcile between Capture and Explore when needed; independent of routine checkpoints; resume or **revisit** earliest affected checkpoint with downstream invalidation; durable **reconciliation record** instead of pause flags. Artifact and approval contract remain OPEN.
 
 Related: R1 (intake), `docs/design/genesis-state-foundation.md`.
 
@@ -246,7 +246,7 @@ Determines how distributed agents maintain consistent state and prevent race con
 
 **Recommendation** (ChatGPT's review, Dec 30, 2026; State Foundation specification): Support the orchestrator as the canonical **transition interface**, but not the claim that checkout-local writes alone establish distributed authority. Use **local persistence** for individual development, **versioned shared persistence** for collaboration, **one transition contract** across both, and **explicit concurrency guarantees** (accept one revision advance, reject stale writes, refresh and retry) before enabling distributed writes. Preserves D4 without an always-on server.
 
-Related: R2, D7. Details in `docs/design/genesis-state-foundation.md` (R3).
+Related: R2 (intake), D7. Details in `docs/design/genesis-state-foundation.md` (State Foundation R3).
 
 ---
 
@@ -260,7 +260,7 @@ Defines what agents decide versus what deterministic code enforces.
 
 **Recommendation** (ChatGPT's review, Dec 30, 2026; State Foundation specification): Expand deterministic enforcement. **Agents handle:** understanding intent, exploring possibilities, recommending decisions, identifying semantic conflicts, generating implementation, explaining outcomes. **Genesis enforces:** valid state transitions, required artifacts, approval requirements, identity and authorization (when D14 settled), revision consistency, audit and validation gates. Only the authorized transition mechanism clears a governance block. Distinguish **workflow orchestrator** (`scripts/genesis-run.js`) from **Organism runtime** (`lib/`, `.genome/`); do not merge responsibilities. Settle D12 with D14 before autonomous routine work depends on authorization; skipping explanations must not skip approval or consent.
 
-Related: R6, D6. Gate hardening requirements: `docs/design/genesis-state-foundation.md` (R5).
+Related: R6 (intake), D6. Gate hardening requirements: `docs/design/genesis-state-foundation.md` (State Foundation R5).
 
 ---
 
@@ -302,7 +302,7 @@ Determines how existing Genesis installations safely adopt new capabilities.
 
 **Recommendation:** None yet. ChatGPT's review added this decision without recommending an answer.
 
-Related: R4.
+Related: R4 (intake).
 
 ---
 

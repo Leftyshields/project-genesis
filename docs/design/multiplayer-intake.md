@@ -8,7 +8,7 @@ Nothing in this document authorizes implementation. Apart from keeping `docs/des
 
 ## Review update
 
-> On December 30, 2026, ChatGPT reviewed this PR at `f21a079`, and Brian accepted all of that feedback. Changes from the review are marked "ChatGPT's review, accepted by Brian on Dec 30, 2026". Those marks record acceptance of review feedback, not earlier agreement in the intake conversation. D1 records the review's direction as a Working direction. D4 was recorded that way in the review; Brian ratified D4 on Dec 30, 2026 (see `multiplayer-open-decisions.md` D4). Other decisions the review left as recommendations stay OPEN.
+> On December 30, 2026, ChatGPT reviewed this PR at `f21a079`, and Brian accepted all of that feedback. Changes from the review are marked "ChatGPT's review, accepted by Brian on Dec 30, 2026". Those marks record acceptance of review feedback, not earlier agreement in the intake conversation. D1 records the review's direction as a Working direction. D4 was recorded as a Working direction after the review; Brian ratified it on Dec 30, 2026 (see `multiplayer-open-decisions.md` D4). Other decisions the review left as recommendations stay OPEN.
 
 ## Classification
 
@@ -51,7 +51,7 @@ Brian's questions are listed here with the category each now carries:
 
 | Turn | Request (summary) | Category now | Source |
 |------|-------------------|--------------|--------|
-| 3 | Whether the framework could extend for multi creator mode on top of existing single creator. | Ratified (D4, Brian Dec 30, 2026); review had classified as Working direction | ChatGPT's review, accepted by Brian on Dec 30, 2026 |
+| 3 | Whether the framework could extend for multi creator mode on top of existing single creator. | Architecture ratified in D4 (Brian, Dec 30, 2026) | ChatGPT's review, accepted by Brian on Dec 30, 2026 |
 | 4 | How to facilitate vision differences. | Unchanged: question asking how to facilitate vision differences; the method stays a Proposed solution | Not reclassified by the review |
 | 5, 6, 7, 11 | Walkthroughs (two creator scenario, discussion and approval, GitHub flow, instantiation). | Proposed solution (walkthroughs requested) | Unchanged |
 | 9 (Capture Issues) | Whether the inputs would be Capture Issues. | Working direction (R1) | ChatGPT's review, accepted by Brian on Dec 30, 2026 |
