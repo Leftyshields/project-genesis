@@ -40,7 +40,7 @@ Brian's questions show interest, not a design choice:
 | 14 | What happens after day 0 when new requirements arrive. "That covers day 0" does not approve earlier turns. |
 | 15 | Whether day 0 and day 2 context would become context files in the repo. |
 | 16 | Whether single contributor mode must fit the new system and whether an existing project could upgrade to multi contributor. |
-| 18 | Concern that "how involved" is an important decision users may not understand. |
+| 18 | Concern that "how involved" is an important decision users may not understand, including whether they can switch modes. |
 | 19 | What instantiation language would put the agent into genesis mode. |
 | 20 | Whether the agent should know process position and offer options (stated as questions). |
 | 27 | Whether Genesis would require a runtime for all of this. |
@@ -68,7 +68,7 @@ Each item below is **Proposed, not decided by Brian** (intake turn in parenthese
 - **Proposed, not decided by Brian:** Upstream contribution modes and a default of Disabled for some projects (turn 24).
 - **Proposed, not decided by Brian:** Concurrent design: claims, leases, isolated branches, collision detection, three levels of GREEN (turn 26).
 - **Proposed, not decided by Brian:** Local runtime with no central server, three layers (turn 27); five contracts, state first (turn 28).
-- **Proposed, not decided by Brian:** Division of work between design and implementation agents, and an external reviewer role (turn 29).
+- **Proposed, not decided by Brian:** Division of work between ChatGPT and an implementation agent, and ChatGPT as reviewer (turn 29).
 - **Proposed, not decided by Brian:** Five stage adoption plan (turn 30); keeping `.genome/` and `.ai/context/` separate, eight milestone roadmap, suggested instruction (turn 31).
 
 ## Where issue #31 overstates agreement
@@ -81,12 +81,12 @@ Issue #31 is a useful parent Capture, but it states many ChatGPT proposals as re
 | "One discoverable invocation: "Enter Genesis Mode."" | **Proposed, not decided by Brian** (turn 19). Open decision D3. |
 | "Capture readiness gate ... Support unanimous, quorum, delegated and advisory participation" | **Proposed, not decided by Brian** (turn 12). Open decisions D1 and D5. |
 | "Native agents ... deterministic runtime contracts govern identity, state, authorization, coordination and learning" | Native agents: agreed (A5). The five contracts: **Proposed, not decided by Brian** (turn 28). |
-| "No mandatory central always-on server" | Consistent with turn 27 question context, but Brian only asked whether a runtime was needed. Treat as **Proposed, not decided by Brian**. |
+| "No mandatory central always-on server" | Consistent with ChatGPT's turn 27 answer, but Brian only asked whether a runtime was needed. Treat as **Proposed, not decided by Brian**. |
 | "GitHub is the first collaboration adapter" | **Proposed, not decided by Brian** (turns 6, 7, 10). |
 | "changes invalidate affected approvals"; "authenticated human approvals" | **Proposed, not decided by Brian** (turns 6, 7, 11). |
 | "Support disabled, approval-required and explicitly delegated upstream submissions"; "Default deny external promotion" | **Proposed, not decided by Brian** (turn 24). Brian required pull requests (A9). Open decision D2. |
 | "Reuse the current Capture Issue format" | Direction agreed (A2); the artifact choice was a question. |
-| "Keep product requirements and mission separate from framework Genome configuration" | **Proposed, not decided by Brian** in turn 31 after repo inspection. Aligns with `docs/PRODUCT_VS_GENOME_MISSION.md`; Brian did not reply in the intake. |
+| "Keep product requirements and mission separate from framework Genome configuration" | **Proposed, not decided by Brian** (turn 31, after repo inspection). It fits `docs/PRODUCT_VS_GENOME_MISSION.md`, but Brian did not reply in the intake. |
 | "Genesis itself is the first reference project" | Dogfooding idea agreed (A12, A13). The adoption stages are **Proposed, not decided by Brian**. |
 | Priority order "durable state/contracts and compatibility before conversational navigation" | **Proposed, not decided by Brian** (turn 28 and turn 31 roadmap). |
 
@@ -111,7 +111,7 @@ Reuse means the existing file already does the job today. Extend means a later s
 | Onboarding new collaborators (A6) | `README.md` quick start, `docs/WORKFLOW_COURSE.md` | Extend later | No change in this slice. |
 | Reflection on interaction friction (A7) | `.cursor/commands/postmortem.md`, `.cursor/commands/reflection.md`, `.cursor/skills/reflect-learnings/SKILL.md` | Extend later | No change in this slice. |
 | Learnings local, project, originating repo (A8, A9) | `.cursor/commands/postmortem.md` Path A and Path B, `docs/INSTANTIATED_APP_FEEDBACK.md` | Extend later | `docs/LESSONS.md` does not exist on `main`; open PR #30 proposes it. Later slices should align if that merges first. |
-| Existing project upgrade | `instantiate.sh` | Extend later | Copies into a new or `--force` non empty target; not an in place migration tool. |
+| Existing project upgrade | `instantiate.sh` | Extend later | Copies into a new target, or a non empty one with `--force`. Not an in place migration tool. |
 | Intake record of the multiplayer design | none | New | `docs/design/multiplayer-intake.md` (this file) |
 | Agreement and provenance table | none | New | This file, Agreement record |
 | Open decisions register | none | New | `docs/design/multiplayer-open-decisions.md` |

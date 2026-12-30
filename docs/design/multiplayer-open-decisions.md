@@ -68,7 +68,7 @@ How a collaborator enters genesis mode in their agent.
 
 **Status:** OPEN
 
-Whether single creator and multi creator share one unified model or multi creator stacks on unchanged single creator.
+Whether single creator and multi creator projects share one unified model, or multi creator mode sits on top of an unchanged single creator mode.
 
 **Options:**
 
@@ -136,7 +136,7 @@ Where durable multi creator project context is stored in the repo.
 
 **Status:** OPEN
 
-How much to explain mode choice and whether users can switch mid run.
+How much to explain the mode choice and whether users can switch mid run.
 
 **Options:**
 
@@ -156,10 +156,10 @@ Division of design, implementation, and review work after this intake slice.
 
 **Options:**
 
-(a) Implementation agent builds; design agent reviews pull requests.
+(a) Same split as this intake: the implementation agent builds and ChatGPT reviews.
 
-(b) Design agent takes on more of the design work before implementation.
+(b) ChatGPT takes on more of the design work.
 
-(c) One agent handles both design and implementation per slice.
+(c) The implementation agent handles both design and implementation.
 
 **Recommendation:** (a), with each later slice starting only after Brian authorizes it. Brian left this open in turn 29.
