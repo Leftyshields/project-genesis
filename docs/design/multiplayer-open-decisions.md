@@ -180,7 +180,7 @@ Where durable multi creator project context is stored in the repo.
 
 **Recommendation** (ChatGPT's review, accepted by Brian on Dec 30, 2026): (d). Earlier recommendation (c) is superseded. The exact location and layout stay OPEN.
 
-**State Foundation proposal** (OPEN; see `docs/design/genesis-state-foundation.md`): Committed lifecycle and intent under a new path such as `.genesis/project/` (name OPEN); `.ai/context/` stays private and gitignored; `.genome/` stays framework configuration only.
+**State Foundation proposal** (OPEN; see `docs/design/genesis-state-foundation.md`): Committed lifecycle and intent under a new path such as `.genesis/project/` (name OPEN); `.ai/context/` stays private and gitignored; `.genome/` stays framework configuration only. Secrets are never stored in committed shared context; content is scanned for secrets and private details before commit.
 
 ---
 

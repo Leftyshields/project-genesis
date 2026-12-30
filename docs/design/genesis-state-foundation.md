@@ -113,9 +113,15 @@ A **work item** maps to a Capture issue ID (same header rule as `parseIssueIdFro
 | `mode` | `interactive` or `autonomous` for this item |
 | `owner` | Creator identity (OPEN until D14) |
 | `dependencies` | Other issue IDs that must reach a gate before this item proceeds |
-| `halted` / `halt_reason` | Same semantics as today |
+| `halted` / `halt_step` / `halt_reason` | Same semantics as today (`haltRun` in `scripts/genesis-run.js`) |
+| `reconcile_pause` | `true` when progression is blocked pending Reconcile outcome (proposal) |
+| `reconcile_pause_reason` | What conflict triggered the pause (proposal) |
+| `resume_at_step` | Step name where `step-complete` may resume after Reconcile (proposal) |
+| `affected_issue_ids` | This item plus any dependents paused with it (proposal; may list only self) |
 
 **Existing:** Single work item implied by one `run_config.json` per checkout.
+
+**Halt vs Reconcile pause (proposal):** **Halt** is an operational stop for the whole run (missing artifact, gate failure, agent-called `halt`): `halted` is true, `step-complete` is rejected until the reason is cleared. **Reconcile pause** is a governance stop for alignment: only listed work items are blocked, `resume_at_step` records where to continue (often the current step, not the next), and clearing requires a Reconcile outcome (D10 OPEN), not merely fixing a missing file. Other work items on the project may keep moving if they do not depend on the reconciled intent.
 
 ### Durable checkpoints (proposal)
 
@@ -127,6 +133,8 @@ A **work item** maps to a Capture issue ID (same header rule as `parseIssueIdFro
 - **Durable checkpoint:** On `step-complete`, persist a committed summary or pointer set (location OPEN under D7) for steps that produce shared intent (capture after Reconcile, design, plan, closure).
 - **Recovery:** `status` (or successor) reports per work item the next incomplete step and missing artifacts, same rules as `validate-gate`.
 
+**Recovery across sessions, machines, and agents (proposal):** A second machine or agent resumes by cloning or pulling the repo, reading **committed** project and work-item state (D7 path plus issue-scoped artifacts in git), and running `init` / `status` for the target `issue_id`. It does not need the first machine's `.ai/context/` unless the creator copies it privately. Steps already marked complete in committed state stay complete. If a completed step listed only **private** artifact paths under `.ai/context/`, that machine cannot satisfy `validate-gate` until those files are recreated, copied locally, or the step is re-run to publish durable copies (summaries or pointers in committed storage). Committed checkpoints should record enough pointer metadata that gates do not depend solely on one checkout's gitignored files.
+
 ### Shared vs private context (proposal)
 
 | Layer | **Existing** | **Proposal** |
@@ -135,7 +143,7 @@ A **work item** maps to a Capture issue ID (same header rule as `parseIssueIdFro
 | Framework | `.genome/` committed | Unchanged: organism/genome, not multiplayer intent |
 | Shared project | Docs and code only | Versioned **authoritative project context** (D7 option d): approved intent, captures summary, decision register mirrors, framework pin |
 
-**Proposal for [D7](multiplayer-open-decisions.md#d7-where-shared-project-context-lives) (OPEN):** Add a committed directory such as `.genesis/project/` (name OPEN) for shared lifecycle and intent; never store secrets there without scan + approval workflow.
+**Proposal for [D7](multiplayer-open-decisions.md#d7-where-shared-project-context-lives) (OPEN):** Add a committed directory such as `.genesis/project/` (name OPEN) for shared lifecycle and intent. Secrets are never stored there. Content is scanned for secrets and private details before it is committed.
 
 **Proposal for [D6](multiplayer-open-decisions.md#d6-native-agent-relationship) (OPEN):** Native coding agent remains the conversational interface; Genesis (orchestrator + commands) remains the governing protocol. Agents read and write artifacts; they do not unilaterally advance `steps`.
 
@@ -230,16 +238,9 @@ flowchart LR
     C --> E --> D --> P --> Pre --> X --> CR --> Q --> PM
   end
   R[Reconcile]
-  R -.->|callable| C
-  R -.->|callable| E
-  R -.->|callable| D
-  R -.->|callable| P
-  R -.->|callable| Pre
-  R -.->|callable| X
-  R -.->|callable| CR
-  R -.->|callable| Q
-  R -.->|callable| PM
-  C -.->|initial when collective intent needed| R
+  C -.->|optional initial Reconcile| R
+  R --> E
+  loop -.->|callable from any step on material conflict| R
 ```
 
 ---
@@ -262,7 +263,7 @@ Observable pass conditions for a future implementation. Until then, treat as spe
 ## Security and governance notes (constraints)
 
 - Do not rely on autonomous routine execution for authorization until **D14** and **D12** are settled.
-- Committed **shared context** requires secrets/private-content scan and authenticated approvals before merge.
+- Committed **shared context** never holds secrets; scan for secrets and private details before commit; authenticated approvals before merge where governance requires.
 - Autonomous mode may skip narrative explanation at checkpoints but must **not** skip required approval or consent.
 - Identity binding for `owner` and approvals is **D14 OPEN**.
 
@@ -294,3 +295,4 @@ Validates acceptance scenarios 1, 2, and 6 before parallel work items (scenario 
 | Date | Change |
 | ---- | ------ |
 | 2026-12-30 | Initial State Foundation spec; D4 cited as ratified same day |
+| 2026-12-30 | Reconcile pause fields, checkpoint recovery, D7 secrets wording, diagram |
