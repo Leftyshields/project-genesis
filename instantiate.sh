@@ -3,7 +3,7 @@
 # Instantiate Project Genesis into a new project directory (copy-all-except).
 # E2E definition: after copy, "npm test" and "node scripts/run-path.js .genome/mission.md" must work.
 #
-# Excludes: .git .logs/ .ai/ .tmp-* node_modules (then creates empty .ai/context/)
+# Excludes: .git .logs/ .ai/ .tmp-* node_modules docs/design/ (then creates empty .ai/context/)
 # (Do not add excludes that would break e2e; see above.)
 #
 # Usage: instantiate.sh <pg-source-dir> <target-dir> [--force] [--no-verify]
@@ -104,11 +104,34 @@ if command -v rsync >/dev/null 2>&1; then
     --exclude='.ai/' \
     --exclude='.tmp-*' \
     --exclude='node_modules' \
+    --exclude='/docs/design/' \
     "$SOURCE/" "$TARGET/"
 else
-  # Fallback: cp then remove excluded dirs (skip cp if source empty to avoid glob issues)
+  # Fallback: copy top level, skipping docs/design (never copy then delete in target)
   if [ -n "$(ls -A "$SOURCE" 2>/dev/null)" ]; then
-    cp -r "$SOURCE"/* "$TARGET/" 2>/dev/null || true
+    for item in "$SOURCE"/*; do
+      [ -e "$item" ] || continue
+      name=$(basename "$item")
+      if [ "$name" = "docs" ]; then
+        mkdir -p "$TARGET/docs"
+        for docitem in "$SOURCE/docs"/*; do
+          [ -e "$docitem" ] || continue
+          docname=$(basename "$docitem")
+          [ "$docname" = "design" ] && continue
+          cp -r "$docitem" "$TARGET/docs/" 2>/dev/null || true
+        done
+        for docitem in "$SOURCE/docs"/.*; do
+          [ -e "$docitem" ] || continue
+          docname=$(basename "$docitem")
+          [ "$docname" = "." ] && continue
+          [ "$docname" = ".." ] && continue
+          [ "$docname" = "design" ] && continue
+          cp -r "$docitem" "$TARGET/docs/" 2>/dev/null || true
+        done
+      else
+        cp -r "$item" "$TARGET/" 2>/dev/null || true
+      fi
+    done
     for f in "$SOURCE"/.*; do
       [ -e "$f" ] || continue
       name=$(basename "$f")
