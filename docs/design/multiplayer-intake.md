@@ -208,7 +208,7 @@ Reuse means the existing file already does the job today. Extend means a later s
 | Durable shared state and checkpoints | Spec drafted in `docs/design/genesis-state-foundation.md`; D7 accepted (layout OPEN). Implementation deferred. |
 | Runtime contracts (identity, state, governance, coordination, learning) | **Proposed, not decided by Brian** (turn 28). |
 | Governance, roles, readiness gate | D1 carries a Working direction; decision type mapping and D5 are OPEN. |
-| Reconcile and Join workflows | Reconcile placement accepted (D10); artifact contract OPEN; Join still **Proposed, not decided by Brian**. Depends on D1 (Working direction, mapping OPEN) and D4 (ratified Dec 30, 2026). |
+| Reconcile and Join workflows | Reconcile placement accepted (D10); the artifact and approval contract stays open; Join still **Proposed, not decided by Brian**. Depends on D1 (Working direction, mapping OPEN) and D4 (ratified Dec 30, 2026). |
 | Invocation, guided wizard, onboarding | D3 OPEN; D6 accepted. Requirements A4, A5, A6 recorded for later. |
 | Concurrent development (claims, leases, collisions) | **Proposed, not decided by Brian** (turn 26). |
 | Collective learning and upstream PRs | D2 OPEN. Requirements A7 to A9 recorded. |
