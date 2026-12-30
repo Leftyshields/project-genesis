@@ -44,6 +44,7 @@ Per ChatGPT's review, accepted by Brian on Dec 30, 2026, a question can still in
 | A11 | Agreed requirement | "Good. Consistency with the original vision is what I want." | 28 | Constraint: stay consistent with the original Genesis vision. | The five contracts or "state first". |
 | A12 | Agreed requirement | Quoted: "There's something particularly fitting about using Genesis to build the next generation of Genesis." then "This ^^" | 30 | Endorses using Genesis to build the next Genesis. | The five stage adoption plan that followed. |
 | A13 | Agreed requirement | "Okay let's do it" | 31 | Starts the effort to use Genesis to build the next Genesis. | Issue #31 contents, the eight milestone roadmap and the suggested instruction, which all came after it. It directly followed the turn 30 five stage plan, so whether Brian adopted each later stage is ambiguous; treat those stages as proposed until Brian confirms. D1 records governance as a Working direction with decision type mapping still OPEN per ChatGPT's review, accepted by Brian on Dec 30, 2026; upstream contribution mode (D2) stays open. |
+| A14 | Agreed requirement | (dictated intent, Dec 30, 2026) | — | Genesis should support taking an idea through ideation and full project specification as epics, phases and stories, then developing those stories one after another in order. | Exact workflow mechanics, schemas and automation; see D18 and `genesis-state-foundation.md` (ChatGPT planning feedback, Dec 30, 2026). |
 
 ### Requested or asked
 
@@ -83,7 +84,8 @@ Reclassifications from ChatGPT's review, accepted by Brian on Dec 30, 2026:
 
 Each item below is **Proposed, not decided by Brian** (Proposed solution) (intake turn in parentheses).
 
-- **Proposed, not decided by Brian:** Creator Collective as an optional layer, single creator as default (turns 3, 7); later, one creator as a collective of one (turn 16). **Ratified (D4, Brian Dec 30, 2026):** one internal architecture for one or more creators, with collaboration optional in the experience, preserving familiar single-creator workflows and a safe upgrade path.
+- **Proposed, not decided by Brian:** Creator Collective as an optional layer, single creator as default (turns 3, 7); later, one creator as a collective of one (turn 16).
+- **Ratified (D4, Brian Dec 30, 2026):** one internal architecture for one or more creators, with collaboration optional in the experience, preserving familiar single-creator workflows and a safe upgrade path.
 - **Proposed, not decided by Brian:** AI as neutral facilitator; three levels of agreement (turn 4).
 - **Proposed, not decided by Brian:** Decision Room and Decision Issue; web, CLI and GitHub interfaces (turn 6).
 - **Proposed, not decided by Brian:** Versioned consensus, where a change invalidates earlier approvals (turns 6, 7, 11).
