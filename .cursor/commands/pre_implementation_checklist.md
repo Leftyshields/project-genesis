@@ -17,7 +17,7 @@ This checklist ensures all critical decisions, data mappings, and integration po
 
 ### 1. Design Decisions Document
 
-- [ ] Design decisions document exists: `.ai/context/design_decisions.md`
+- [ ] Design decisions document exists at `artifact-path design_decisions` (governed) or `.ai/context/design_decisions.md`
 - [ ] All open questions from planning are answered
 - [ ] Field update strategies are documented (replace/merge/append)
 - [ ] Integration points with existing code are identified
@@ -148,7 +148,7 @@ If using React state updates:
 
 ## Run mode
 
-On completion, write `.ai/context/pre_implementation_result.md` with pass/fail checklist and timestamp.
+On completion, write `node scripts/genesis-state.js artifact-path pre_implementation_checklist` (governed) or `.ai/context/pre_implementation_result.md` with pass/fail checklist and timestamp, then `step-complete pre_implementation_checklist` with that path.
 
 If `run_config.json` has `mode: "autonomous"`: auto-verify items from context files; run `step-complete pre_implementation_checklist`; **immediately** continue with `/execute_plan` logic in the same session.
 

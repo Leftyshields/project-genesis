@@ -151,10 +151,10 @@ When `run_config.json` has `mode: "autonomous"`:
 
 1. Review uncommitted changes as usual.
 2. **Auto-fix** safe issues (style, dead code, obvious typos, clear test failures) directly in the repo.
-3. Write `.ai/context/code_review_changelog.md` per **review-triage** (triage buckets → auto-fixes and manual_review_needed).
+3. Write `node scripts/genesis-state.js artifact-path code_review` (governed) or `.ai/context/code_review_changelog.md` per **review-triage** (triage buckets → auto-fixes and manual_review_needed).
 4. Log a `code_review` row in `.ai/context/decisions.tsv` via `step-complete` (automatic) for the step gate; add `log-decision` rows for any manual halt on security **Act on** items.
 5. Do **not** halt on manual-review items.
-6. Run `npm run genesis:run -- step-complete code_review --artifacts .ai/context/code_review_changelog.md`.
+6. Run `npm run genesis:run -- step-complete code_review --artifacts $(node scripts/genesis-state.js artifact-path code_review)` when governed.
 7. **Immediately** continue with `/qa_checklist` logic in the same session.
 
 **Auto-fix:** style, hygiene, obvious correctness, unambiguous test fixes.  

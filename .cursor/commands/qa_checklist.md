@@ -3,7 +3,7 @@ Create a QA checklist for this feature.
 ## Automated (agent runs first)
 
 - Follow [`.cursor/skills/verify/SKILL.md`](../skills/verify/SKILL.md): run `sh scripts/verify-genesis.sh` when workflow or genesis tooling changed; otherwise run `node scripts/genesis-run.js test` (or `npm test` if no run config)
-- Report pass/fail from `.ai/context/test_results.json`
+- Report pass/fail from `node scripts/genesis-state.js artifact-path qa` when governed, else `.ai/context/test_results.json`
 
 ### Autonomous mode
 
@@ -13,7 +13,7 @@ When `run_config.json` has `mode: "autonomous"`:
 3. Log unresolved failures; **do not** halt — proceed to `/postmortem`.
 4. Manual checklist items: save as deferred in `.ai/context/qa_checklist_<feature-slug>.md` with `- [ ] (deferred autonomous)` prefix.
 5. If `.genome/` changed or plan requires runtime verification: run `node scripts/build.js` when tests pass.
-6. Run `npm run genesis:run -- step-complete qa --artifacts .ai/context/test_results.json,.ai/context/qa_checklist_<feature-slug>.md`
+6. Run `npm run genesis:run -- step-complete qa --artifacts` using the governed qa artifact path plus any optional checklist file under the same work item artifacts directory when governed.
 7. Include **Build handoff** section in QA completion response (see below).
 8. **Immediately** continue with `/postmortem` logic in the same session — do not wait for user confirmation.
 

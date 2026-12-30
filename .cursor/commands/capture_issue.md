@@ -72,7 +72,7 @@ Produce a concise issue containing:
 
 ## FILE FORMAT
 
-Write the issue to `.ai/context/last_capture.md` using **exactly** this structure:
+Resolve the capture file path first: `node scripts/genesis-state.js artifact-path capture` (when governed) or `.ai/context/last_capture.md` (legacy). Write the issue to that path using **exactly** this structure:
 
 ```markdown
 # Issue ID
@@ -113,7 +113,7 @@ Write the issue to `.ai/context/last_capture.md` using **exactly** this structur
 After writing the file, respond in chat **exactly**:
 
 ```
-WROTE .ai/context/last_capture.md
+WROTE <capture artifact path from artifact-path capture>
 ```
 
 ### Interactive (default)
@@ -131,7 +131,7 @@ Do **not** run `/explore` until the user confirms.
 - **Skip** the "ready to log?" question entirely.
 - Run:
   ```bash
-  npm run genesis:run -- step-complete capture --artifacts .ai/context/last_capture.md
+  npm run genesis:run -- step-complete capture --artifacts $(node scripts/genesis-state.js artifact-path capture)
   ```
 - **Immediately** continue with step 2 (`/explore` logic) in the **same session** — do not wait for user input.
 

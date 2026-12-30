@@ -24,11 +24,13 @@ Legacy `.ai/context/run_config.json` and legacy step artifact paths remain when 
 | ----- | ---------------------- |
 | No `.genesis/project/project.json` | Fully legacy paths and `run_config.json`. |
 | `init-project` only (store exists, migration not complete, no active work item) | Legacy workflow unchanged. Agents may keep using `.ai/context/` paths. `genesis-run init` is not blocked. |
-| `migrate` completes or `start-story` / `start-one-off` sets an active work item | Governance engaged: scoped `run_config`, scoped gates, `init` only via authorized `start-*`, legacy artifacts promoted into scope at gates. |
+| `migrate` completes or `start-story` / `start-one-off` runs | Governance engaged (`project.json`: `workflow_governance_engaged`, `active_work_item_id`). Scoped `run_config` and gates; `init` only via authorized `start-*`. |
 
-`init-project` prepares the store and does not by itself switch genesis-run to scoped mode. That avoids hiding an in-progress legacy run while the user prepares migration.
+`init-project` prepares the store and does not engage governance. While a legacy `run_config.json` is in progress and migration is not complete, `start-story` and `start-one-off` are refused.
 
-On successful `migrate`, the migrated work item becomes the active pointer so the imported run resumes under governance without a silent legacy/config split.
+Engagement and active work item live in **project.json** (durable across clone without `.ai/`). `.ai/context/genesis/active.json` is an optional mirror only.
+
+On successful `migrate`, legacy step files are adopted **once** into the migrated work item scope (`legacy_artifacts_adopted_by`). Later work items must write their own scoped artifacts. `migrate` sets `active_work_item_id` on the project record.
 
 **Migration prelude:** Run `genesis-state.js init-project` before `migrate` on repos that already use Genesis workflow locally.
 
@@ -42,7 +44,9 @@ node scripts/genesis-state.js artifact-path <step>
 
 Scoped storage uses `path.basename` of each legacy artifact path. v1 assumes the standard one-file-per-step layout so basenames do not collide across steps.
 
-`genesis-run` also copies legacy files into the active work item scope at gate validation when only legacy paths exist, so slash commands that still mention `.ai/context/...` remain usable during transition.
+Gate validation does **not** copy legacy paths into non-migrate work items. Slash commands use `artifact-path` when governed (see `.cursor/commands/` step files).
+
+`migrate rollback` deletes only paths listed in migration state that pass store confinement checks under `.genesis/project/` or `.ai/context/genesis/runs/`.
 
 ## Reviewer note mapping
 
@@ -53,7 +57,7 @@ Scoped storage uses `path.basename` of each legacy artifact path. v1 assumes the
 | 3 One-off work | `start-one-off` for `bug`, `design_investigation`, `adhoc` only. `--direct-workflow` on stories rejected at CLI. Familiar `genesis-run.js` steps after authorized start. | bug skip test, scoped run test, scenario 10 |
 | 4 Crash recovery | `writeJsonAtomic` (temp, fsync, rename). `persistStepCompletion` updates work item under lock first, then atomic scoped `run_config`. `recoverRunState` runs on normal `readRunConfig`, `init`, and `step-complete` when governance is engaged. Stale per-work-item `.lock` files are removed after two minutes. Dual-write faults injected via test-only hooks on `persistStepCompletion`, not production env vars. Migration tracks `created_files` for rollback via `migrate rollback`. | durable write test, persist hooks, recover test, migration retry test, stale lock test |
 | 5 Concurrent local updates | `updateWorkItem` with expected `revision`, `retryOnStale`, and cross-process `.lock` file per work item. | stale revision test, `scripts/genesis-state.concurrent.test.js` |
-| 6 Legacy migration | `genesis-state.js migrate --work-item-id`. Repeatable when complete; retries from `in_progress`. `migrate rollback` removes listed files. | migration test, rollback test, interrupted migration test |
+| 6 Legacy migration | `migrate`; one-time `adoptLegacyArtifactsOnce`; rollback with path validation. | migration test, rollback test, interrupted migration, legacy cross-story gate test |
 | 7 ID and path validation | Slash-safe id regex in `lib/genesis-state.js`; `resolveConfinedPath` blocks `..` and symlink escape; `assertArtifactInActiveScope` for gate paths. | ID and path tests |
 | 8 Instantiate exclude | `instantiate.sh` excludes `.genesis/project/` in rsync and cp fallback. | `scripts/instantiate.test.js` |
 | 9 Untrusted input | `normalize*Record` and `assertTrustedShape`; secret patterns rejected in shared records. | trust test |

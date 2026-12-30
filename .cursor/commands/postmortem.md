@@ -22,7 +22,7 @@ Finally, propose updates to:
 - Workflow rules
 
 **Required outputs:**
-1. `.ai/context/postmortem_<ISSUE_ID>.md` — friction analysis (this session)
+1. Friction analysis: when governed, `.ai/context/genesis/runs/<active_work_item_id>/artifacts/postmortem_<ISSUE_ID>.md` (active id from `genesis-state status`); else `.ai/context/postmortem_<ISSUE_ID>.md`
 2. `docs/CLOSURE_<ISSUE_ID>.md` — what shipped, deferred, ship commands
 3. Update `.cursor/commands/workflow.md` or related commands if lessons apply
 4. **Path A (app repo):** Append a section to `docs/INSTANTIATED_APP_FEEDBACK.md` and open a PR (or push) from your app repo
@@ -52,7 +52,7 @@ Add these sections to `postmortem_<ISSUE_ID>.md`:
 - Short Accepted / Rejected / Backlog bullets to seed `/reflection` (full tables live in reflection_<ISSUE_ID>.md)
 ```
 
-Run `npm run genesis:run -- step-complete postmortem --artifacts .ai/context/postmortem_<ISSUE_ID>.md,docs/CLOSURE_<ISSUE_ID>.md`
+Run `npm run genesis:run -- step-complete postmortem --artifacts` with the friction path above and `docs/CLOSURE_<ISSUE_ID>.md`
 
 If `run_config.json` has `reflect: true`, **immediately** continue with `/reflection` in the same session.
 

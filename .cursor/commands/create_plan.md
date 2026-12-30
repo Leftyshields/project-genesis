@@ -2,7 +2,7 @@ Create a clear, minimal execution plan as a markdown file.
 
 ## Design twice alignment
 
-Read `.ai/context/design_decisions.md`. The plan must preserve the chosen alternative, list what each rejected alternative would have required, include a task to re run the red flags screen if the plan adds a new public API or integration, and copy the abandon point into the plan header.
+When `genesis-state status` reports `governance_engaged`, read prior step artifacts via `artifact-path <step>` (capture, explore, design_decisions). Otherwise read `.ai/context/` paths. Read design decisions. The plan must preserve the chosen alternative, list what each rejected alternative would have required, include a task to re run the red flags screen if the plan adds a new public API or integration, and copy the abandon point into the plan header.
 
 Follow [`.cursor/skills/design-twice/SKILL.md`](../skills/design-twice/SKILL.md) when the design doc is missing required sections.
 
@@ -168,9 +168,9 @@ This plan will be used by execution agents.
 
 ## Run mode
 
-If `run_config.json` has `mode: "autonomous"`: write plan to `.ai/context/last_plan.md` with `# Issue ID` matching capture; run `step-complete create_plan`; **immediately** continue with `/pre_implementation_checklist` logic in the same session.
+If `run_config.json` has `mode: "autonomous"`: write the plan to `node scripts/genesis-state.js artifact-path create_plan` (or `.ai/context/last_plan.md` when not governed) with `# Issue ID` matching capture; run `step-complete create_plan`; **immediately** continue with `/pre_implementation_checklist` logic in the same session.
 
-Always persist the plan to `.ai/context/last_plan.md` (not chat-only).
+Always persist the plan to that path (not chat-only).
 
 **Mid-run `--autonomous`:** If the user message includes `--autonomous`, run `npm run genesis:run -- init --autonomous`, then continue remaining steps per [genesis_run.md](genesis_run.md) Agent behavior §1.
 

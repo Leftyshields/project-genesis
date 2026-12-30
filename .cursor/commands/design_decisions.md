@@ -149,7 +149,8 @@ If `run_config.json` has `mode: "autonomous"`:
 - If ux-laws engaged: include `### UX tradeoff:` blocks (skill format) — Default applied, rejected alternative named, `Mode: autonomous`. These blocks are also ingested into `decisions.tsv` at step complete.
 - Log other major choices with `log-decision` or trail rows as needed.
 - Skip the confirmation question **and** any Socratic UX question.
-- Run `npm run genesis:run -- step-complete design_decisions --artifacts .ai/context/design_decisions.md`.
+- Persist design decisions to `node scripts/genesis-state.js artifact-path design_decisions` when governed, else `.ai/context/design_decisions.md`.
+- Run `npm run genesis:run -- step-complete design_decisions --artifacts $(node scripts/genesis-state.js artifact-path design_decisions)` (or the legacy path when not governed).
 - **Immediately** continue with `/create_plan` logic in the same session.
 
 If interactive: ask "Are these the correct design boundaries for v1?" and wait for confirmation.

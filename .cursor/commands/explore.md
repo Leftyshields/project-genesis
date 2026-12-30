@@ -30,7 +30,7 @@ Rules:
 - You MUST persist a snapshot at the end of THIS response, even if questions remain unanswered
 
 **Output Persistence (MANDATORY):**
-After completing the exploration snapshot (including open questions), you MUST persist the findings to `.ai/context/last_explore.md` using this exact structure:
+After completing the exploration snapshot (including open questions), you MUST persist the findings to the explore artifact path (`node scripts/genesis-state.js artifact-path explore` when governed, else `.ai/context/last_explore.md`) using this exact structure:
 
 ```markdown
 # Restated Problem
@@ -75,7 +75,7 @@ After completing the exploration snapshot (including open questions), you MUST p
 [ISO 8601 timestamp]
 
 After writing the file, confirm in chat exactly:
-WROTE .ai/context/last_explore.md
+WROTE <explore artifact path from artifact-path explore>
 
 Then end with:
 Once these questions are answered, we can create a plan.
@@ -87,7 +87,7 @@ Once these questions are answered, we can create a plan.
 Read `.ai/context/run_config.json` before the closing message.
 
 If `mode` is `autonomous`:
-- Persist the snapshot; run `npm run genesis:run -- step-complete explore --artifacts .ai/context/last_explore.md`.
+- Persist the snapshot; run `npm run genesis:run -- step-complete explore --artifacts $(node scripts/genesis-state.js artifact-path explore)`.
 - **Immediately** continue with `/design_decisions` logic in the same session.
 - Do **not** end with "Once these questions are answered, we can create a plan."
 

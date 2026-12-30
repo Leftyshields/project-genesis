@@ -85,7 +85,6 @@ const STEP_ARTIFACTS = {
 function effectiveStepArtifacts(repoRoot, stepName) {
   const gs = genesisState();
   if (gs?.activeWorkItemId(repoRoot)) {
-    gs.promoteLegacyArtifactsForStep(repoRoot, stepName);
     const scoped = gs.resolveScopedStepArtifacts(repoRoot, stepName);
     if (scoped) return scoped;
   }
@@ -213,10 +212,6 @@ function validateStepGate(repoRoot, stepName, options = {}) {
   }
 
   const gs = genesisState();
-  if (gs?.activeWorkItemId(repoRoot)) {
-    gs.promoteLegacyArtifactsForStep(repoRoot, stepName);
-  }
-
   const config = readRunConfig(repoRoot);
   const artifacts = mergeGateArtifacts(stepName, options.artifacts || [], repoRoot);
   if (gs?.activeWorkItemId(repoRoot)) {

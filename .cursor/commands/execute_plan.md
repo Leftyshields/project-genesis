@@ -15,8 +15,7 @@ You are now executing the approved plan.
 **Context Integration:**
 First, check for and read context files:
 - Read the plan file
-- `.ai/context/design_decisions.md` (if exists) - use for design guidance
-- `.ai/context/last_explore.md` (if exists) - use for validation and scope boundaries
+- Design decisions and explore artifacts: use `artifact-path` when `governance_engaged`, else `.ai/context/design_decisions.md` and `.ai/context/last_explore.md`
 
 At the start of execution:
 - Restate "What we're building" in 3 bullets (derive from plan TLDR or `last_explore.md` Success Criteria)
