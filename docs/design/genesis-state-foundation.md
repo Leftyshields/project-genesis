@@ -4,7 +4,7 @@ Reviewable architecture for how Genesis knows where a **project** and its **work
 
 **Parent Capture:** Refs [#31](https://github.com/Leftyshields/project-genesis/issues/31) (issue is not edited or closed by this doc).
 
-**Related:** `docs/design/multiplayer-intake.md` (A14), `docs/design/multiplayer-open-decisions.md` (D4 ratified Dec 30, 2026; [D7, D11, D6, D12, D10, D18](multiplayer-open-decisions.md) stay OPEN).
+**Related:** `docs/design/multiplayer-intake.md` (A14), `docs/design/multiplayer-open-decisions.md` (D4 ratified; D6, D7, D10, D11, D12 accepted Dec 30, 2026; D18 OPEN with Project Definition stage accepted).
 
 **Constraint (ratified):** [D4](multiplayer-open-decisions.md#d4-architecture-for-one-or-more-creators) requires one internal architecture for one or more creators, with collaboration optional in the experience, familiar single-creator workflows, and a safe upgrade path.
 
@@ -20,10 +20,10 @@ Reviewable architecture for how Genesis knows where a **project** and its **work
 
 | Term | Meaning |
 | ---- | ------- |
-| Project Definition | Product planning workflow from ideation through approved backlog (proposal; D18 OPEN). |
+| Project Definition | Product planning workflow from ideation through approved backlog (accepted Dec 30, 2026; D18 mechanics OPEN). |
 | Story Development | Canonical nine-step engineering loop per story (existing `workflow.md`). |
 | Workflow checkpoint | Routine gate between the nine engineering steps (artifact and order checks). |
-| Governance gate | Human or Reconcile approval required before progression (D1, D10 OPEN). |
+| Governance gate | Human or Reconcile approval required before progression (D1 Working direction; D10 contract OPEN). |
 | Recovery | Resuming a run or work item after interrupt, conflict resolution, or machine change. |
 | Health | Project or run quality signal (tests, verify, instantiate), not workflow position. |
 
@@ -67,12 +67,12 @@ Independent **project lifecycle** and **work item activity**; distinct identifie
 - Docs-only in this slice.
 - `npm run test:instantiate` before migration or upgrade test matrices.
 - Autonomous mode must not bypass required governance (Reconcile).
-- Settle D14 and D12 before autonomous routine work depends on authorization.
+- Do not rely on autonomous routine work for authorization until D14 is settled (D12 accepted).
 - Existing security constraints unchanged (no secrets in shared context; scan before commit).
 
 ### Open questions
 
-Linked in [multiplayer-open-decisions.md](multiplayer-open-decisions.md): D18 product planning, D7 layout, D11 concurrency contract, D6 agent API, D12 enforcement surface, D10 Reconcile artifacts.
+Linked in [multiplayer-open-decisions.md](multiplayer-open-decisions.md): D18 mechanics and schemas; D7 exact layout; D10 artifact and approval contract. Accepted and referenced here: D6, D7, D10 (placement), D11, D12; D4 ratified.
 
 ---
 
@@ -124,11 +124,11 @@ A revised Capture or a new run after failure must not overwrite history or attac
 **Proposal:**
 
 - **Local persistence** for solo development (`.ai/context/` and successors).
-- **Versioned shared persistence** under `.genesis/project/` for collaboration (D7 OPEN; layout OPEN).
+- **Versioned shared persistence** under `.genesis/project/` for collaboration (D7 accepted; exact layout OPEN).
 - **One transition contract** for `step-complete`, `halt`, and Reconcile outcomes on both stores.
 - **Concurrency:** shared records carry `revision` (or equivalent). A transition **accepts** one writer advancing revision *n* to *n+1*; **rejects** stale writers; callers **refresh and retry**. No always-on server required for the contract definition.
 
-See [D11](multiplayer-open-decisions.md#d11-authoritative-state-management) (OPEN).
+See [D11](multiplayer-open-decisions.md#d11-authoritative-state-management) (accepted).
 
 ---
 
@@ -171,7 +171,7 @@ Additional principle: **Genesis should never report completion it cannot substan
 
 ---
 
-## A. Product planning model (proposal)
+## A. Product planning model (accepted constraint; D18 mechanics OPEN)
 
 ChatGPT's planning feedback, Dec 30, 2026 (required change A). The specification adds product structure beyond projects, work items and runs:
 
@@ -185,7 +185,7 @@ Phases group stories within an epic or coordinate delivery across epics. Epics a
 
 ---
 
-## B. Project planning position (proposal)
+## B. Project planning position (accepted with Project Definition stage; D18 mechanics OPEN)
 
 Required change B. Suggested agent behavior by project situation:
 
@@ -208,9 +208,9 @@ Required change C. Genesis should know which story is eligible to start from pri
 
 ---
 
-## D. Reconcile in product planning (proposal)
+## D. Reconcile in product planning (accepted; D10 contract OPEN)
 
-Required change D. Reconcile is available during **Project Definition** as well as Story Development. Creators may disagree on vision, epic priority or delivery order before stories exist. When an approved product decision changes later, Genesis must identify affected epics, stories, captures and active execution plans (details OPEN, D10).
+Required change D. Reconcile is available during **Project Definition** as well as Story Development (D10 accepted). Creators may disagree on vision, epic priority or delivery order before stories exist. When an approved product decision changes later, Genesis must identify affected epics, stories, captures and active execution plans (artifact and approval contract OPEN).
 
 ---
 
@@ -310,7 +310,7 @@ _Example only._
 | Layer | Role |
 | ----- | ---- |
 | `.genome/` | Framework blueprint and Organism configuration (existing) |
-| `.genesis/project/` | Versioned project identity, approved intent, governance, shared work state (D7 OPEN) |
+| `.genesis/project/` | Versioned project identity, approved intent, governance, shared work state (D7 accepted; layout OPEN) |
 | `.ai/context/` | Private working context and local artifacts (gitignored) |
 
 Secrets are **never** stored in committed shared context. Content is scanned for secrets and private details before commit.
@@ -322,7 +322,7 @@ Secrets are **never** stored in committed shared context. Content is scanned for
 | `scripts/genesis-run.js` | Nine-step workflow orchestrator: gates, halt, run config, test hook |
 | `lib/` + Organism runtime | Genome execution, guardrails, health overlay (not workflow step order) |
 
-Do not merge these into one conceptual "runtime" when assigning enforcement (D12 OPEN).
+Do not merge these into one conceptual "runtime" when assigning enforcement (D12 accepted).
 
 ### Deterministic transitions
 
@@ -337,7 +337,7 @@ Keep `STEP_ORDER`, `STEP_ARTIFACTS`, gate and halt semantics; add work-item scop
 
 ---
 
-## Reconcile vs checkpoint (D10 OPEN)
+## Reconcile vs checkpoint (D10 accepted; contract OPEN)
 
 Prior guidance from ChatGPT, Dec 30, 2026 (Capture/Reconcile intake): Checkpoint asks whether to proceed; Reconcile asks whether intent is still aligned.
 
@@ -349,7 +349,7 @@ Prior guidance from ChatGPT, Dec 30, 2026 (Capture/Reconcile intake): Checkpoint
 - Autonomous mode never bypasses required governance; pause **affected** work only.
 - Solo creator may use the same mechanism when contradicting approved intent.
 
-Artifact and approval contract: **[D10 OPEN](multiplayer-open-decisions.md#d10-capture-and-reconcile-contract)**.
+Artifact and approval contract: **[D10 contract OPEN](multiplayer-open-decisions.md#d10-capture-and-reconcile-contract)**.
 
 ### Execution modes vs Reconcile
 
@@ -366,7 +366,7 @@ Skipping explanations must **not** skip approval or consent.
 
 ## Product and engineering workflow diagram
 
-Project Definition, backlog, Story Development (nine steps), next-story selection, Reconcile in both workflows (proposal).
+Project Definition, backlog, Story Development (nine steps), eligibility and approval before the next story, Reconcile in both workflows (D6, D10 accepted).
 
 ```mermaid
 flowchart TB
@@ -374,15 +374,21 @@ flowchart TB
   BL["Approved backlog: priorities, dependencies, criteria"]
   subgraph SD [Story Development nine-step loop]
     direction LR
-    C[Capture] --> E[Explore] --> D[Design] --> P[Create Plan]
+    C[Capture] --> E[Explore]
+    C -.->|collective intent needed| IR[Initial Reconcile optional]
+    IR --> E
+    E --> D[Design] --> P[Create Plan]
     P --> Pre[Pre-Implementation] --> X[Execute] --> CR[Code Review] --> Q[QA] --> PM[Postmortem]
   end
   NS[Select next eligible story]
+  EA[Eligibility and approval]
   R[Reconcile]
   PD --> BL
   BL --> NS
   NS --> C
-  PM --> NS
+  PM --> UB[Update backlog]
+  UB --> EA
+  EA --> NS
   PD -.->|material conflict| R
   SD -.->|material conflict| R
   R --> Resume[Resume at recovery position]
@@ -422,14 +428,14 @@ stateDiagram-v2
 | - | -------- | --------------------------- |
 | 1 | Greenfield project | No backlog and no active story run: `lifecycle` and `planning_position` are `greenfield`; agent suggests ideation or Project Definition (not Story Development Capture until a story is selected). |
 | 2 | Interrupted run | Incomplete work item: `workflow_position` matches `validate-gate`; missing artifacts listed; recoverability class shown when private-only. |
-| 3 | Operational baseline | Project `lifecycle` becomes `operational` only with explicit recorded baseline acceptance, not solely because one work item finished Postmortem. New Capture on operational project leaves lifecycle unchanged. |
+| 3 | Operational baseline | Project `lifecycle` becomes `operational` only with explicit recorded baseline acceptance, not solely because one work item finished Postmortem. A new Capture for a **story** on an operational project leaves lifecycle unchanged. |
 | 4 | Two local work items | Two `work_item_id` values: independent `steps_completed` and revisions; completing a step on one does not mutate the other (State Foundation v1 scope). |
 | 5 | Existing Genesis project | Legacy `run_config.json` imports; history visible; `npm run test:instantiate` passed before migration tests. |
 | 6 | Invalid transition | Out-of-order `step-complete` fails; post-complete run cannot accept further routine steps without new run or recovery (R5). |
 | 7 | Issue re-init | Changing capture issue id without cleared steps fails or resets inherited steps (R5). |
 | 8 | Artifact gate | Cannot pass gate with arbitrary `--artifacts` paths that omit required standard artifacts (R5). |
 | 9 | Reconcile revisit | After Reconcile with `revisit`, downstream steps invalidated and workflow position at `earliest_affected_step`; cannot Execute against obsolete plan. |
-| 10 | Epic with two stories (v1) | One epic with two stories: story A runs Story Development to completion (`workflow_position` `none`, status `completed`); story B becomes eligible; story B starts without overwriting story A history. |
+| 10 | Epic with two stories (v1) | One epic with two stories where **story B depends on story A**: story A runs Story Development to completion (`workflow_position` `none`, status `completed`); story B becomes eligible only after A completes; story B starts without overwriting story A history. |
 
 ---
 
@@ -448,7 +454,7 @@ Items to settle for v1 implementation (proposal):
 
 ## Security and governance notes (constraints)
 
-- Do not rely on autonomous routine execution for authorization until **D14** and **D12** are settled.
+- Do not rely on autonomous routine execution for authorization until **D14** is settled (D12 accepted).
 - Committed shared context never holds secrets; scan for secrets and private details before commit; authenticated approvals where governance requires.
 - Autonomous mode may skip narrative at checkpoints but must **not** skip required approval or consent.
 - **D14 OPEN** for `creator_id` and approvals.
@@ -464,28 +470,28 @@ Per ChatGPT's State Foundation and **planning** reviews, Dec 30, 2026. Do not ex
 - **Versioned schemas** with required `schema_version` on project and work item records (local persistence first; shared-store rollback policy deferred).
 - Stable epic, phase, story and work item references; optional parents; `work_item_type`; dependencies; backlog relationship and execution readiness.
 - Independent state for **two local story work items** under **one epic** without cross-contamination.
-- Deterministic transitions with State Foundation R5 gate hardening and **story eligibility** checks (D12 OPEN).
+- Deterministic transitions with State Foundation R5 gate hardening and **story eligibility** checks (D12 accepted).
 - State-aware `status`, resume and next-story selection behavior.
 - Legacy `.ai/context/run_config.json` compatibility.
 - Workflow gate regression tests for R5 requirements.
-- **v1 validation scenario:** Define one epic with two stories; associate story 1 with work item and Capture; execute through Story Development; record completion; determine story 2 eligible; begin story 2 without overwriting story 1.
+- **v1 validation scenario:** Define one epic with two stories where story 2 depends on story 1; associate story 1 with work item and Capture; execute through Story Development; record completion; determine story 2 eligible only after story 1 completes; begin story 2 without overwriting story 1.
 
 **Explicitly excluded**
 
 - Distributed coordination and multi-writer shared revision merges.
 - Multi-creator authorization (D14).
-- Reconcile automation (D10 contract incomplete).
+- Reconcile automation (D10 artifact and approval contract OPEN).
 - Full ideation wizard, automatic backlog generation, advanced scheduling.
 - GitHub App or coordination service.
 
-**Optional follow-ons:** Machine-readable **next-actions** for native agents (D6); document **signaling, health and governed adaptation** parallels to Organism runtime in a later doc slice.
+**Optional follow-ons:** Machine-readable **next-actions** for native agents (D6 accepted); document **signaling, health and governed adaptation** parallels to Organism runtime in a later doc slice.
 
 ---
 
 ## Non-goals (this specification slice)
 
 - Implementation code, commands, or workflows on `main`.
-- Ratifying D7, D11, D6, D12, D10, D18 (recommendations recorded; status OPEN).
+- Further ratification beyond D4 and Brian's Dec 30, 2026 acceptances recorded in `multiplayer-open-decisions.md`.
 - Editing or closing issue #31.
 
 ---
@@ -498,3 +504,4 @@ Per ChatGPT's State Foundation and **planning** reviews, Dec 30, 2026. Do not ex
 | 2026-12-30 | Reconcile pause fields, checkpoint recovery, D7 secrets wording, diagram |
 | 2026-12-30 | ChatGPT State Foundation review: R1-R5, reconciliation record, v1 scope, dual diagrams |
 | 2026-12-30 | Planning feedback: Project Definition, A-D, D18, epic two-story v1, workflow diagram |
+| 2026-12-30 | Brian accepted D6, D7, D10, D11, D12 and Project Definition stage; diagram and scenario alignment |

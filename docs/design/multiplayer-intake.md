@@ -8,7 +8,7 @@ Nothing in this document authorizes implementation. Apart from keeping `docs/des
 
 ## Review update
 
-> On December 30, 2026, ChatGPT reviewed this PR at `f21a079`, and Brian accepted all of that feedback. Changes from the review are marked "ChatGPT's review, accepted by Brian on Dec 30, 2026". Those marks record acceptance of review feedback, not earlier agreement in the intake conversation. D1 records the review's direction as a Working direction. D4 was recorded as a Working direction after the review; Brian ratified it on Dec 30, 2026 (see `multiplayer-open-decisions.md` D4). Other decisions the review left as recommendations stay OPEN.
+> On December 30, 2026, ChatGPT reviewed this PR at `f21a079`, and Brian accepted all of that feedback. Changes from the review are marked "ChatGPT's review, accepted by Brian on Dec 30, 2026". Those marks record acceptance of review feedback, not earlier agreement in the intake conversation. D1 records the review's direction as a Working direction. Brian ratified **D4** on Dec 30, 2026. Brian accepted the recommendations for **D6, D7, D10, D11, D12** and the **Project Definition** stage of **D18** on the same date (see `multiplayer-open-decisions.md`). Other decisions stay OPEN.
 
 ## Classification
 
@@ -29,7 +29,7 @@ Rule: a statement counts as Brian's only when his own message says it. A questio
 
 Per ChatGPT's review, accepted by Brian on Dec 30, 2026, a question can still introduce a requirement or a working direction even when the implementation stays undecided. Those items are listed in the reclassification table below.
 
-| ID | Category | What Brian said (verbatim) | Turn | What it covers | What it does not cover |
+| ID | Category | Recorded wording (verbatim when quoted; labeled otherwise) | Turn | What it covers | What it does not cover |
 |----|----------|---------------------------|------|----------------|-------------------------|
 | A1 | Agreed requirement | "I want to extend the capabilities to make it a multi-player architecture." | 2 | Goal: Genesis supports collaboration between people. | Any architecture for it. |
 | A2 | Agreed requirement | "I'm trying to ground the collab using the existing workflows" | 9 | Direction: build collaboration on the existing Genesis workflows. | Capture Issues as the input. Brian asked "Would the inputs be capture issue?" and never confirmed the answer. Reclassified as a Working direction by ChatGPT's review, accepted by Brian on Dec 30, 2026 (see R1). |
@@ -92,11 +92,11 @@ Each item below is **Proposed, not decided by Brian** (Proposed solution) (intak
 - **Proposed, not decided by Brian:** GitHub as the first collaboration adapter, and a dedicated GitHub App (turns 6, 7, 10).
 - **Proposed, not decided by Brian:** Two creator policy of equal creators (turns 5, 7); Unanimous, Quorum, Delegated, Advisory (turn 12); roles Creator, Contributor, Implementer (turn 12). D1 now records ChatGPT's review direction that governance can depend on decision type. D1 records this as a Working direction; the mapping of decision types to authority stays OPEN.
 - **Proposed, not decided by Brian:** Day 2 routing: consensus at inception, delegation during execution, reconciliation by exception (turn 14).
-- **Proposed, not decided by Brian:** Individual and collective captures as GitHub Issues, new Reconcile and Join workflows (turns 8 to 11).
+- **Proposed, not decided by Brian:** Individual and collective captures as GitHub Issues and Join workflows (turns 8 to 11). Reconcile placement accepted in D10 (Dec 30, 2026); artifact contract OPEN.
 - **Proposed, not decided by Brian:** Capture Readiness Gate that waits instead of failing (turn 12).
 - **Proposed, not decided by Brian:** Autonomous Mode as separate from creator count (turn 13).
 - **Proposed, not decided by Brian:** Illustrative `.genome/` layout and three knowledge types (turn 15); reversible migration of existing projects (turn 16).
-- **Proposed, not decided by Brian:** Genesis Guide, progressive disclosure (turn 17); native agent as interface and Genesis as protocol (turn 18).
+- **Proposed, not decided by Brian:** Genesis Guide, progressive disclosure (turn 17). Native agent as interface and Genesis as protocol: **accepted** in D6 (Dec 30, 2026).
 - **Proposed, not decided by Brian:** "Enter Genesis Mode", its variants, "Exit Genesis Mode", bootstrap files (turns 19 to 21, 26, 31).
 - **Proposed, not decided by Brian:** Separate project and work item state (turn 20); four step onboarding (turn 21).
 - **Proposed, not decided by Brian:** Collective Reflect, three learning levels, safeguards (turns 22, 23).
@@ -203,14 +203,14 @@ Reuse means the existing file already does the job today. Extend means a later s
 
 | Deferred topic | Why deferred |
 |----------------|--------------|
-| Durable shared state and checkpoints | Spec drafted in `docs/design/genesis-state-foundation.md`; D7 OPEN. Implementation deferred. |
+| Durable shared state and checkpoints | Spec drafted in `docs/design/genesis-state-foundation.md`; D7 accepted (layout OPEN). Implementation deferred. |
 | Runtime contracts (identity, state, governance, coordination, learning) | **Proposed, not decided by Brian** (turn 28). |
 | Governance, roles, readiness gate | D1 carries a Working direction; decision type mapping and D5 are OPEN. |
-| Reconcile and Join workflows | **Proposed, not decided by Brian**; depends on D1 (Working direction, mapping OPEN) and D4 (ratified Dec 30, 2026). |
-| Invocation, guided wizard, onboarding | D3 and D6 OPEN. Requirements A4, A5, A6 recorded for later. |
+| Reconcile and Join workflows | Reconcile placement accepted (D10); artifact contract OPEN; Join still **Proposed, not decided by Brian**. Depends on D1 (Working direction, mapping OPEN) and D4 (ratified Dec 30, 2026). |
+| Invocation, guided wizard, onboarding | D3 OPEN; D6 accepted. Requirements A4, A5, A6 recorded for later. |
 | Concurrent development (claims, leases, collisions) | **Proposed, not decided by Brian** (turn 26). |
 | Collective learning and upstream PRs | D2 OPEN. Requirements A7 to A9 recorded. |
-| Migration and framework upgrades | R4 makes upgrade a requirement; design depends on D4 (ratified Dec 30, 2026), D7 and D15. |
+| Migration and framework upgrades | R4 makes upgrade a requirement; design depends on D4 (ratified Dec 30, 2026), D7 (accepted; layout OPEN) and D15. |
 | Measuring human experience criteria H1 to H6 | Needs the related features built; sample sizes and time limits are set per slice. |
 | Real second creator pilot | Later milestone; needs the above. |
 | Editing issue #31 | Out of scope for this intake slice (documentation plus `docs/design/` exclude on `instantiate.sh` only). |
