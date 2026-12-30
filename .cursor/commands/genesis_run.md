@@ -111,6 +111,8 @@ After step 9 (optional): `/reflection`, `/security_scan`, `/peer_review`, deploy
 
 ## Initialization
 
+### Legacy (no engaged project governance)
+
 At run start:
 
 ```bash
@@ -120,6 +122,18 @@ node scripts/genesis-run.js step-complete <step> [--artifacts paths]
 ```
 
 Writes `.ai/context/run_config.json` (`mode`, `issue_id`, `steps`, `halted`, …).
+
+### Governed (project store engaged)
+
+After `node scripts/genesis-state.js init-project`, backlog setup, and story approval, **do not** call `genesis-run init` directly. Authorized entry:
+
+```bash
+node scripts/genesis-state.js approve-start <work_item_id>
+node scripts/genesis-state.js start-story <work_item_id> [--autonomous|--interactive]
+# or: start-one-off <work_item_id> for bug / design_investigation / adhoc
+```
+
+That start path calls `genesis-run init` with authorization, sets the active work item, and uses scoped `.ai/context/genesis/runs/<work_item_id>/run_config.json` and artifacts. Resolve artifact paths with `node scripts/genesis-state.js artifact-path <step>`. Import an in-flight legacy run with `node scripts/genesis-state.js migrate --work-item <id>` after `init-project`.
 
 If `last_capture.md` exists, `issue_id` is copied from its `# Issue ID` header.
 

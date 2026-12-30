@@ -99,7 +99,22 @@ test('scenario 10 epic two stories dependency and artifact isolation via CLI', (
 
     const issueA = 'EPH-STORY-A';
     for (const step of STEP_ORDER) {
-      const art = writeScopedArtifact(root, 'wi_story_a', step, issueA);
+      let art;
+      if (step === 'qa') {
+        fs.writeFileSync(
+          path.join(root, 'package.json'),
+          JSON.stringify({
+            name: 'epic10-fixture',
+            private: true,
+            scripts: { test: 'node -e "process.exit(0)"' },
+          }),
+          'utf-8'
+        );
+        runNode(runCli, ['test'], root);
+        art = genesis.scopedArtifactRel('wi_story_a', '.ai/context/test_results.json');
+      } else {
+        art = writeScopedArtifact(root, 'wi_story_a', step, issueA);
+      }
       runNode(runCli, ['step-complete', step, '--artifacts', art], root);
     }
 

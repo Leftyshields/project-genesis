@@ -22,8 +22,8 @@ Finally, propose updates to:
 - Workflow rules
 
 **Required outputs:**
-1. Friction analysis: when governed, `.ai/context/genesis/runs/<active_work_item_id>/artifacts/postmortem_<ISSUE_ID>.md` (active id from `genesis-state status`); else `.ai/context/postmortem_<ISSUE_ID>.md`
-2. `docs/CLOSURE_<ISSUE_ID>.md` — what shipped, deferred, ship commands
+1. Friction analysis: when governed, `.ai/context/genesis/runs/<active_work_item_id>/artifacts/postmortem_<ISSUE_ID>.md` (active id from `node scripts/genesis-state.js status`); else `.ai/context/postmortem_<ISSUE_ID>.md`
+2. Closure summary: when governed, `.ai/context/genesis/runs/<active_work_item_id>/artifacts/closure_<ISSUE_ID>.md` (same scoped artifacts directory; do not use `docs/CLOSURE_*.md` because gates reject paths outside the work item); else `docs/CLOSURE_<ISSUE_ID>.md`
 3. Update `.cursor/commands/workflow.md` or related commands if lessons apply
 4. **Path A (app repo):** Append a section to `docs/INSTANTIATED_APP_FEEDBACK.md` and open a PR (or push) from your app repo
 5. **Path B (Genesis upstream, when templates should change):** Open a PR to [Project Genesis](https://github.com/Leftyshields/project-genesis) updating commands/templates; link the app-repo feedback entry. See **How to add entries** in `docs/INSTANTIATED_APP_FEEDBACK.md`
@@ -52,7 +52,7 @@ Add these sections to `postmortem_<ISSUE_ID>.md`:
 - Short Accepted / Rejected / Backlog bullets to seed `/reflection` (full tables live in reflection_<ISSUE_ID>.md)
 ```
 
-Run `npm run genesis:run -- step-complete postmortem --artifacts` with the friction path above and `docs/CLOSURE_<ISSUE_ID>.md`
+When governed, resolve both artifact paths with `node scripts/genesis-state.js artifact-path postmortem` and the closure file under the same artifacts directory (for example `closure_<ISSUE_ID>.md`). Run `npm run genesis:run -- step-complete postmortem --artifacts <postmortem>,<closure>`.
 
 If `run_config.json` has `reflect: true`, **immediately** continue with `/reflection` in the same session.
 

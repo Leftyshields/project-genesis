@@ -12,7 +12,7 @@
  *   node scripts/genesis-state.js approve-start <work_item_id> [--note text]
  *   node scripts/genesis-state.js start-story <work_item_id> [--mode interactive|autonomous]
  *   node scripts/genesis-state.js start-one-off <work_item_id> [--mode interactive|autonomous]
- *   node scripts/genesis-state.js baseline record [--note text]
+ *   node scripts/genesis-state.js baseline record --evidence <path> [--note text]
  *   node scripts/genesis-state.js migrate --work-item-id <id>
  *   node scripts/genesis-state.js migrate rollback
  *   node scripts/genesis-state.js artifact-path <step>
@@ -33,7 +33,7 @@ function usage() {
   node scripts/genesis-state.js approve-start <work_item_id>
   node scripts/genesis-state.js start-story <work_item_id> [--mode interactive|autonomous]
   node scripts/genesis-state.js start-one-off <work_item_id>
-  node scripts/genesis-state.js baseline record [--note text]
+  node scripts/genesis-state.js baseline record --evidence <path> [--note text]
   node scripts/genesis-state.js migrate --work-item-id <id>
   node scripts/genesis-state.js migrate rollback
 
@@ -117,7 +117,12 @@ if (require.main === module) {
       console.log(JSON.stringify(result, null, 2));
     } else if (cmd === 'baseline' && argv[1] === 'record') {
       const note = parseFlag(argv, '--note');
-      const project = genesis.recordOperationalBaseline(repoRoot, { note: note || undefined });
+      const evidence = parseFlag(argv, '--evidence');
+      if (!evidence) throw new Error('baseline record requires --evidence <path>');
+      const project = genesis.recordOperationalBaseline(repoRoot, {
+        note: note || undefined,
+        evidence_path: evidence,
+      });
       console.log(JSON.stringify(project, null, 2));
     } else if (cmd === 'migrate' && argv[1] === 'rollback') {
       const result = genesis.rollbackMigration(repoRoot);

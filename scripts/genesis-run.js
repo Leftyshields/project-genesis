@@ -214,12 +214,26 @@ function validateStepGate(repoRoot, stepName, options = {}) {
   const gs = genesisState();
   const config = readRunConfig(repoRoot);
   const artifacts = mergeGateArtifacts(stepName, options.artifacts || [], repoRoot);
+  const missing = [];
   if (gs?.activeWorkItemId(repoRoot)) {
     for (const artifact of artifacts) {
-      gs.assertArtifactInActiveScope(repoRoot, artifact.replace(/\\/g, '/'));
+      try {
+        gs.assertArtifactInActiveScope(repoRoot, artifact.replace(/\\/g, '/'));
+      } catch (err) {
+        missing.push(err.message);
+      }
+    }
+    if (missing.length === 0) {
+      try {
+        gs.validateGovernedStepGateContent(repoRoot, stepName, artifacts);
+      } catch (err) {
+        missing.push(err.message);
+      }
     }
   }
-  const missing = validateArtifactsExist(repoRoot, artifacts);
+  for (const item of validateArtifactsExist(repoRoot, artifacts)) {
+    if (!missing.includes(item)) missing.push(item);
+  }
 
   if (options.requireOrder !== false && config) {
     const next = expectedNextStep(config);
@@ -443,6 +457,7 @@ function stepComplete(repoRoot, stepName, artifacts = [], options = {}) {
 
 /** @param {string} repoRoot @param {string} step @param {string} reason */
 function haltRun(repoRoot, step, reason) {
+  const gs = genesisState();
   const config = readRunConfig(repoRoot) || {
     run_id: null,
     issue_id: null,
@@ -456,7 +471,25 @@ function haltRun(repoRoot, step, reason) {
   config.halt_step = step;
   config.halt_reason = reason;
   writeRunConfig(repoRoot, config);
+  if (gs?.activeWorkItemId(repoRoot)) {
+    gs.haltActiveWorkItem(repoRoot, step, reason);
+    try {
+      gs.recoverRunState(repoRoot);
+    } catch {
+      /* best effort */
+    }
+  }
   return config;
+}
+
+/** @param {string} repoRoot */
+function qaResultsPath(repoRoot) {
+  const gs = genesisState();
+  if (gs?.activeWorkItemId(repoRoot)) {
+    const rel = gs.artifactWritePath(repoRoot, 'qa');
+    if (rel) return path.join(repoRoot, rel);
+  }
+  return contextPath(repoRoot, TEST_RESULTS_FILE);
 }
 
 /**
@@ -484,7 +517,7 @@ function runTests(repoRoot, options = {}) {
   const output = `${result.stdout || ''}${result.stderr || ''}`;
   fs.writeFileSync(logFile, output, 'utf-8');
 
-  const resultsPath = contextPath(repoRoot, TEST_RESULTS_FILE);
+  const resultsPath = qaResultsPath(repoRoot);
   /** @type {{ command: string, attempts: object[], remediation_attempted: boolean, final_passed: boolean }} */
   let results = {
     command: testCommand,

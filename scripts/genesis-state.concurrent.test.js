@@ -53,6 +53,6 @@ for (let i = 0; i < 8; i += 1) {
   }
 
   const final = genesis.readWorkItem(root, 'wi_conc');
-  assert.ok(final.revision >= 12);
+  assert.strictEqual(final.revision, 44);
   fs.rmSync(root, { recursive: true, force: true });
 });

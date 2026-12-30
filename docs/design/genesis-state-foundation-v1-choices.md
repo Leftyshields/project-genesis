@@ -24,7 +24,7 @@ Legacy `.ai/context/run_config.json` and legacy step artifact paths remain when 
 | ----- | ---------------------- |
 | No `.genesis/project/project.json` | Fully legacy paths and `run_config.json`. |
 | `init-project` only (store exists, migration not complete, no active work item) | Legacy workflow unchanged. Agents may keep using `.ai/context/` paths. `genesis-run init` is not blocked. |
-| `migrate` completes or `start-story` / `start-one-off` runs | Governance engaged (`project.json`: `workflow_governance_engaged`, `active_work_item_id`). Scoped `run_config` and gates; `init` only via authorized `start-*`. |
+| `migrate` completes or `start-story` / `start-one-off` runs (via `setActiveWorkItem`) | Governance engaged (`project.json`: `workflow_governance_engaged`, `active_work_item_id`). Scoped `run_config` and gates; `init` only via authorized `start-*`. |
 
 `init-project` prepares the store and does not engage governance. While a legacy `run_config.json` is in progress and migration is not complete, `start-story` and `start-one-off` are refused.
 
@@ -48,11 +48,26 @@ Gate validation does **not** copy legacy paths into non-migrate work items. Slas
 
 `migrate rollback` deletes only paths listed in migration state that pass store confinement checks under `.genesis/project/` or `.ai/context/genesis/runs/`.
 
+## Outside review R1 to R8 (draft PR #36)
+
+| Area | Enforcement | Tests |
+| ---- | ----------- | ----- |
+| R1 Story start | Backlog membership, no completed restart, approval bound to work item revision and capture issue id, execution mode check, dependency satisfaction (failed delivery does not count) | `lib/genesis-review-regression.test.js` R1, dependency R3 |
+| R2 Artifacts | Scoped realpath validation (no symlink escape), capture issue id match, content hashes on step record | R2 regression tests, cross-story legacy gate test |
+| R3 QA / delivery | `final_passed` required for qa gate; `genesis-run test` writes scoped `test_results.json`; failed delivery blocks dependents | R3 regression; scenario 10 uses real `genesis-run test` |
+| R4 Identity | `init-project` and `createWorkItem` refuse overwrites | R4 regression |
+| R5 Migration | Next step after last import; rollback restores project snapshot; no overwrite of unrelated work items | R5 regression, migration tests |
+| R6 Authority | Work item is source of truth; `recoverRunState` compares step fingerprints; `halt` syncs work item blocked | R6 regression, recover tests |
+| R7 Commands | Governed init via `start-story` / `start-one-off`; postmortem closure under scoped artifacts | `genesis_run.md`, `postmortem.md`, `artifact-path` in step commands |
+| R8 Planning | `saveBacklog` sets `backlog_established`; greenfield to `initial_development` on story start; baseline requires `--evidence`; status suggests approve/start when eligible | R8 regression, status tests |
+
+Concurrent updates must end at revision **44** (four processes times eight updates plus twelve parent updates): `scripts/genesis-state.concurrent.test.js`.
+
 ## Reviewer note mapping
 
 | Note | Choice | Tests |
 | ---- | ------ | ----- |
-| 1 Approval before story start | `approve-start` writes `approvals/*.json` with `authenticated: false`. `start-story` calls `assertMayStartStoryDevelopment`. Autonomous mode does not bypass this. Bug and one-off types skip backlog approval only. | `lib/genesis-state.test.js` eligible/approval tests |
+| 1 Approval before story start | `approve-start` writes `approvals/*.json` with `authenticated: false`. `start-story` enforces full start transition (backlog, approval revision, capture id). Autonomous mode does not bypass this. Bug and one-off types skip backlog approval only. | `lib/genesis-state.test.js`, `lib/genesis-review-regression.test.js` |
 | 2 Next story selection | Sort by `priority` ascending, tie break `work_item_id` lexicographic. Reject missing, self, and cyclic `depends_on`. Empty eligible list returns explicit reason. | backlog tests |
 | 3 One-off work | `start-one-off` for `bug`, `design_investigation`, `adhoc` only. `--direct-workflow` on stories rejected at CLI. Familiar `genesis-run.js` steps after authorized start. | bug skip test, scoped run test, scenario 10 |
 | 4 Crash recovery | `writeJsonAtomic` (temp, fsync, rename). `persistStepCompletion` updates work item under lock first, then atomic scoped `run_config`. `recoverRunState` runs on normal `readRunConfig`, `init`, and `step-complete` when governance is engaged. Stale per-work-item `.lock` files are removed after two minutes. Dual-write faults injected via test-only hooks on `persistStepCompletion`, not production env vars. Migration tracks `created_files` for rollback via `migrate rollback`. | durable write test, persist hooks, recover test, migration retry test, stale lock test |
@@ -64,7 +79,7 @@ Gate validation does **not** copy legacy paths into non-migrate work items. Slas
 | 10 R5 gate hardening | `runWorkflowComplete`, issue ID change guard, `mergeGateArtifacts` in `genesis-run.js`; scoped artifacts when governance is engaged. | `scripts/genesis-run.test.js` R5 tests (these three behaviors failed on `main` at `66730d82`) |
 | Init bypass | `genesis-run init` requires `authorizedByStateCli` from `start-story` / `start-one-off` only when governance is engaged. | init allowed/blocked tests |
 | Sequential stories | `assertSequentialSingleActiveStory` in `startStoryDevelopment`. | scenario 10 e2e, second active story test |
-| Operational baseline | `baseline record` to `recordOperationalBaseline`; lifecycle `operational` only via explicit record. | status operational fields test |
+| Operational baseline | `baseline record --evidence <path>` required; lifecycle `operational` only via explicit record. | status operational fields test |
 
 ## Acceptance scenarios (v1 automated)
 

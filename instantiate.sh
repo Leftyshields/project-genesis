@@ -119,7 +119,7 @@ else
           [ -e "$gitem" ] || continue
           gname=$(basename "$gitem")
           [ "$gname" = "project" ] && continue
-          cp -r "$gitem" "$TARGET/.genesis/" 2>/dev/null || true
+          cp -r "$gitem" "$TARGET/.genesis/"
         done
       elif [ "$name" = "docs" ]; then
         mkdir -p "$TARGET/docs"
@@ -156,7 +156,7 @@ else
             [ -e "$gitem" ] || continue
             gname=$(basename "$gitem")
             [ "$gname" = "project" ] && continue
-            cp -r "$gitem" "$TARGET/.genesis/" 2>/dev/null || true
+            cp -r "$gitem" "$TARGET/.genesis/"
           done
           continue
           ;;
