@@ -4,7 +4,7 @@ Reviewable architecture for how Genesis knows where a **project** and its **work
 
 **Parent Capture:** Refs [#31](https://github.com/Leftyshields/project-genesis/issues/31) (issue is not edited or closed by this doc).
 
-**Related:** `docs/design/multiplayer-intake.md` (A14), `docs/design/multiplayer-open-decisions.md` (D4 ratified; D6, D7, D10, D11, D12 accepted Dec 30, 2026; D18 OPEN with Project Definition stage accepted).
+**Related:** `docs/design/multiplayer-intake.md` (A14), `docs/design/multiplayer-open-decisions.md` (D4 ratified; D6, D7, D10, D11, D12 accepted Dec 30, 2026; D18 Project Definition stage accepted; D18 mechanics open).
 
 **Constraint (ratified):** [D4](multiplayer-open-decisions.md#d4-architecture-for-one-or-more-creators) requires one internal architecture for one or more creators, with collaboration optional in the experience, familiar single-creator workflows, and a safe upgrade path.
 
@@ -121,7 +121,7 @@ A revised Capture or a new run after failure must not overwrite history or attac
 
 `scripts/genesis-run.js` is the **transition interface** within one checkout. That does not alone guarantee authority across machines (ChatGPT's review, Dec 30, 2026).
 
-**Proposal:**
+**Accepted in D11:**
 
 - **Local persistence** for solo development (`.ai/context/` and successors).
 - **Versioned shared persistence** under `.genesis/project/` for collaboration (D7 accepted; exact layout OPEN).
@@ -171,7 +171,7 @@ Additional principle: **Genesis should never report completion it cannot substan
 
 ---
 
-## A. Product planning model (accepted constraint; D18 mechanics OPEN)
+## A. Product planning model (direction from A14 and D7; D18 mechanics OPEN)
 
 ChatGPT's planning feedback, Dec 30, 2026 (required change A). The specification adds product structure beyond projects, work items and runs:
 
@@ -185,7 +185,7 @@ Phases group stories within an epic or coordinate delivery across epics. Epics a
 
 ---
 
-## B. Project planning position (accepted with Project Definition stage; D18 mechanics OPEN)
+## B. Project planning position (follows the accepted Project Definition stage; values are a proposal)
 
 Required change B. Suggested agent behavior by project situation:
 
@@ -290,7 +290,7 @@ _Example only._
 | `halted`, `halt_step`, `halt_reason` | Operational halt (today's `haltRun`; blocks that run) |
 | `active_reconciliation_id` | Pointer to durable reconciliation record when governance blocks progression (replaces ad hoc pause booleans) |
 
-### Halt vs Reconcile (proposal)
+### Halt vs Reconcile (D10 placement accepted; contract open)
 
 | | **Halt** | **Reconcile** |
 | - | -------- | ------------- |
@@ -299,7 +299,7 @@ _Example only._
 | Clear | Fix artifact or reason; no approval contract | Approved reconciliation outcome |
 | Resume | Continue from same workflow position | **Resume** at recorded position, or **revisit** earlier checkpoint with downstream invalidation |
 
-**Reconciliation record (durable, proposal):** conflict summary, affected work items, required approvals, approved resolution, recovery mode (`resume` | `revisit`), `earliest_affected_step`, invalidated step ids, artifact revisions superseded. Work items reference `active_reconciliation_id` while blocked. Reconcile **restores alignment**, not merely clearing a flag.
+**Reconciliation record (durable; accepted in D10):** conflict summary, affected work items, required approvals, approved resolution, recovery mode (`resume` | `revisit`), `earliest_affected_step`, invalidated step ids, artifact revisions superseded. Work items reference `active_reconciliation_id` while blocked. Reconcile **restores alignment**, not merely clearing a flag.
 
 **Revisit / rollback:** If Reconcile changes architecture during Execute, Design and Plan completions may be invalid. Genesis must find the **earliest affected checkpoint**, invalidate downstream completion evidence for that work item, and return workflow position there. It must not resume Execute on an obsolete plan.
 
@@ -341,7 +341,7 @@ Keep `STEP_ORDER`, `STEP_ARTIFACTS`, gate and halt semantics; add work-item scop
 
 Prior guidance from ChatGPT, Dec 30, 2026 (Capture/Reconcile intake): Checkpoint asks whether to proceed; Reconcile asks whether intent is still aligned.
 
-**Proposal (State Foundation review and planning feedback, Dec 30, 2026):**
+**Accepted in D10 (Dec 30, 2026):**
 
 - Nine steps unchanged; Reconcile is not a mandatory tenth step.
 - **Initial** Reconcile between Capture and Explore when collective intent is needed.
@@ -384,7 +384,7 @@ flowchart TB
   EA[Eligibility and approval]
   R[Reconcile]
   PD --> BL
-  BL --> NS
+  BL --> EA
   NS --> C
   PM --> UB[Update backlog]
   UB --> EA

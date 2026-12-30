@@ -33,9 +33,9 @@ Per ChatGPT's review, accepted by Brian on Dec 30, 2026, a question can still in
 |----|----------|---------------------------|------|----------------|-------------------------|
 | A1 | Agreed requirement | "I want to extend the capabilities to make it a multi-player architecture." | 2 | Goal: Genesis supports collaboration between people. | Any architecture for it. |
 | A2 | Agreed requirement | "I'm trying to ground the collab using the existing workflows" | 9 | Direction: build collaboration on the existing Genesis workflows. | Capture Issues as the input. Brian asked "Would the inputs be capture issue?" and never confirmed the answer. Reclassified as a Working direction by ChatGPT's review, accepted by Brian on Dec 30, 2026 (see R1). |
-| A3 | Agreed requirement | "I like it. If we do this, how would genesis change?" | 16 | Qualified liking of the turn 15 answer: keep authoritative project context in the repo, separate from conversation history. | The illustrative `.genome/` layout in turn 15, and the unified architecture ChatGPT proposed in reply. "If we do this" is conditional. Storage structure and boundaries stay open (D7). |
+| A3 | Agreed requirement | "I like it. If we do this, how would genesis change?" | 16 | Qualified liking of the turn 15 answer: keep authoritative project context in the repo, separate from conversation history. | The illustrative `.genome/` layout in turn 15, and the unified architecture ChatGPT proposed in reply. "If we do this" is conditional. Storage boundaries accepted (D7); exact layout stays open. |
 | A4 | Agreed requirement | "It would need to have clear and simple instructions at each human input stage. Ideally genesis would guide that somehow. I want to avoid a lot of complicated steps that require a lot of reading and pre-planning. Think of a wizard-based process." | 17 | Requirement: simple, guided, wizard based instructions at every human input stage. | The Genesis Guide design, its prompt questions, or the "how involved" choice Brian objected to in turn 18. |
-| A5 | Agreed requirement | "This all should be done with their native agents. As Brian I will converse with grok build and it should guide me through process. It talks to genesis. Or it becomes genesis" | 18 | Requirement: the experience runs inside each person's own coding agent. | Whether the agent talks to Genesis or becomes Genesis. He named both. |
+| A5 | Agreed requirement | "This all should be done with their native agents. As Brian I will converse with grok build and it should guide me through process. It talks to genesis. Or it becomes genesis" | 18 | Requirement: the experience runs inside each person's own coding agent. | Accepted (D6): agent as interface, Genesis as protocol. He named both options in turn 18. |
 | A6 | Agreed requirement | "the onboarding process needs to be clear and easy to understand." | 21 | Requirement: clear, easy onboarding for new collaborators. | The four step onboarding or progressive learning design. |
 | A7 | Agreed requirement | "Also build reflection into that stage where you are focusing on the interactions with each user and adapt for easier process improvements based on friction, ease of use, etc" | 22 | Requirement: reflect on interactions with each user and adapt to reduce friction. | The signal list, the three adaptation levels, or the improvement loop. |
 | A8 | Agreed requirement | "The learnings should remain on local and also commit back up to the main project to improve for future users. Then again for the main genesis repo at its origination outside of the embedded project. It should learn from the collective." | 23 | Requirement: learnings stay local, and also flow to the project and to the originating Genesis repo. | "Collective Reflect" as a name, promotion mechanics, safeguards. |
@@ -64,7 +64,7 @@ Brian's questions are listed here with the category each now carries:
 | 18 | Concern that "how involved" is an important decision users may not understand, including whether they can switch modes. | Agreed requirement: creators must understand mode implications and whether modes can switch (R3); switching mechanics stay Open decision (D8) | ChatGPT's review, accepted by Brian on Dec 30, 2026 |
 | 19 | What instantiation language would put the agent into genesis mode. | Open decision (D3) | Unchanged |
 | 20 | Whether the agent should know process position and offer options (stated as questions). | Agreed requirement: state awareness across greenfield, mid process resume and Day 2 (R2) | ChatGPT's review, accepted by Brian on Dec 30, 2026 |
-| 27 | Whether Genesis would require a runtime for all of this. | Agreed requirement via A11: consistency with the original runtime vision (R6); runtime architecture stays a Proposed solution | ChatGPT's review, accepted by Brian on Dec 30, 2026 |
+| 27 | Whether Genesis would require a runtime for all of this. | Agreed requirement via A11: consistency with the original runtime vision (R6); runtime enforcement boundary accepted (D12) | ChatGPT's review, accepted by Brian on Dec 30, 2026 |
 | 29 | Whether the design work could stay in the current tool or should hand off to another agent. | Open decision (D9) | Unchanged |
 
 ### Reclassified items
@@ -73,12 +73,12 @@ Reclassifications from ChatGPT's review, accepted by Brian on Dec 30, 2026:
 
 | ID | Item | New category | Intake turns | Note |
 |----|------|--------------|--------------|------|
-| R1 | Capture Issues as the foundation for collaboration | Working direction | 9, 10 | Storage and reconciliation mechanisms stay open (D10). |
-| R2 | State awareness: the agent knows where the process is and offers options for greenfield, mid process resume and Day 2 | Agreed requirement | 20 | How state is stored stays open (D11). |
+| R1 | Capture Issues as the foundation for collaboration | Working direction | 9, 10 | Reconcile placement accepted (D10); the artifact and approval contract stays open. |
+| R2 | State awareness: the agent knows where the process is and offers options for greenfield, mid process resume and Day 2 | Agreed requirement | 20 | State authority model accepted (D11). |
 | R3 | Creators understand the implications of execution modes and whether they can switch | Agreed requirement | 18 | Switching mechanics stay open (D8). |
 | R4 | Existing projects can be upgraded to allow collaboration | Agreed requirement | 16 | Migration architecture stays open (D15). |
-| R5 | Shared repository context, separate from conversation history | Agreed requirement | 15, 16 | Already A3. Structure and boundaries stay open (D7). |
-| R6 | Consistency with the original runtime vision | Agreed requirement | 27, 28 | Already A11. Specific runtime architecture stays a Proposed solution (D12). |
+| R5 | Shared repository context, separate from conversation history | Agreed requirement | 15, 16 | Already A3. Storage boundaries accepted (D7); exact layout stays open. |
+| R6 | Consistency with the original runtime vision | Agreed requirement | 27, 28 | Already A11. Runtime enforcement boundary accepted (D12). |
 
 ## Proposed, not decided by Brian
 
@@ -92,11 +92,13 @@ Each item below is **Proposed, not decided by Brian** (Proposed solution) (intak
 - **Proposed, not decided by Brian:** GitHub as the first collaboration adapter, and a dedicated GitHub App (turns 6, 7, 10).
 - **Proposed, not decided by Brian:** Two creator policy of equal creators (turns 5, 7); Unanimous, Quorum, Delegated, Advisory (turn 12); roles Creator, Contributor, Implementer (turn 12). D1 now records ChatGPT's review direction that governance can depend on decision type. D1 records this as a Working direction; the mapping of decision types to authority stays OPEN.
 - **Proposed, not decided by Brian:** Day 2 routing: consensus at inception, delegation during execution, reconciliation by exception (turn 14).
-- **Proposed, not decided by Brian:** Individual and collective captures as GitHub Issues and Join workflows (turns 8 to 11). Reconcile placement accepted in D10 (Dec 30, 2026); artifact contract OPEN.
+- **Proposed, not decided by Brian:** Individual and collective captures as GitHub Issues and Join workflows (turns 8 to 11).
+- **Accepted (D10, Brian Dec 30, 2026):** Reconcile placement and recovery model; the artifact and approval contract stays open.
 - **Proposed, not decided by Brian:** Capture Readiness Gate that waits instead of failing (turn 12).
 - **Proposed, not decided by Brian:** Autonomous Mode as separate from creator count (turn 13).
 - **Proposed, not decided by Brian:** Illustrative `.genome/` layout and three knowledge types (turn 15); reversible migration of existing projects (turn 16).
-- **Proposed, not decided by Brian:** Genesis Guide, progressive disclosure (turn 17). Native agent as interface and Genesis as protocol: **accepted** in D6 (Dec 30, 2026).
+- **Proposed, not decided by Brian:** Genesis Guide, progressive disclosure (turn 17).
+- **Accepted (D6, Brian Dec 30, 2026):** Native agent as conversational interface; Genesis as governing protocol with enforceable runtime contracts.
 - **Proposed, not decided by Brian:** "Enter Genesis Mode", its variants, "Exit Genesis Mode", bootstrap files (turns 19 to 21, 26, 31).
 - **Proposed, not decided by Brian:** Separate project and work item state (turn 20); four step onboarding (turn 21).
 - **Proposed, not decided by Brian:** Collective Reflect, three learning levels, safeguards (turns 22, 23).
@@ -115,12 +117,12 @@ Issue #31 is a useful parent Capture, but it states many ChatGPT proposals as re
 | "One creator is the simplest case of N creators; do not fork the framework" under "Non-negotiable architectural intent" | Turn 16 did not ratify this wording. **Ratified in D4** (Brian, Dec 30, 2026): one internal architecture for one or more creators with optional collaboration. ChatGPT's review had recommended that as a Working direction pending ratification. |
 | "One discoverable invocation: "Enter Genesis Mode."" | **Proposed, not decided by Brian** (turn 19). Open decision D3. |
 | "Capture readiness gate ... Support unanimous, quorum, delegated and advisory participation" | **Proposed, not decided by Brian** (turn 12). D1 is a Working direction with decision type mapping still OPEN per ChatGPT's review, accepted by Brian on Dec 30, 2026; D5 is OPEN. |
-| "Native agents ... deterministic runtime contracts govern identity, state, authorization, coordination and learning" | Native agents: agreed (A5). The five contracts: **Proposed, not decided by Brian** (turn 28). |
+| "Native agents ... deterministic runtime contracts govern identity, state, authorization, coordination and learning" | Native agents: agreed (A5). Agent versus Genesis boundary: **accepted (D6)**. The five contracts and collective learning scope: **Proposed, not decided by Brian** (turn 28). |
 | "No mandatory central always-on server" | Consistent with ChatGPT's turn 27 answer, but Brian only asked whether a runtime was needed. Treat as **Proposed, not decided by Brian**. |
 | "GitHub is the first collaboration adapter" | **Proposed, not decided by Brian** (turns 6, 7, 10). |
 | "changes invalidate affected approvals"; "authenticated human approvals" | **Proposed, not decided by Brian** (turns 6, 7, 11). |
 | "Support disabled, approval-required and explicitly delegated upstream submissions"; "Default deny external promotion" | **Proposed, not decided by Brian** (turn 24). Brian required pull requests (A9). Open decision D2. |
-| "Reuse the current Capture Issue format" | Direction agreed (A2); the artifact choice was a question; Capture Issues are now a Working direction (R1), per ChatGPT's review, accepted by Brian on Dec 30, 2026. Storage and reconciliation stay open (D10). |
+| "Reuse the current Capture Issue format" | Direction agreed (A2); the artifact choice was a question; Capture Issues are now a Working direction (R1), per ChatGPT's review, accepted by Brian on Dec 30, 2026. Reconcile placement accepted (D10); the artifact and approval contract stays open. |
 | "Keep product requirements and mission separate from framework Genome configuration" | **Proposed, not decided by Brian** (turn 31, after repo inspection). It fits `docs/PRODUCT_VS_GENOME_MISSION.md`, but Brian did not reply in the intake. |
 | "Genesis itself is the first reference project" | Dogfooding idea agreed (A12, A13). The adoption stages are **Proposed, not decided by Brian**. |
 | Priority order "durable state/contracts and compatibility before conversational navigation" | **Proposed, not decided by Brian** (turn 28 and turn 31 roadmap). |
@@ -158,7 +160,7 @@ The pass checks are a Proposed solution added for this PR. ChatGPT's review gave
 
 ## Architecture sketch from the review
 
-Proposed solution from ChatGPT's review, accepted by Brian on Dec 30, 2026 as review feedback. Details stay open in D6, D7, D11, D12 and D16.
+Proposed solution from ChatGPT's review, accepted by Brian on Dec 30, 2026 as review feedback. **D6, D7, D11 and D12** were accepted on Dec 30, 2026; **D16** stays open.
 
 - Single creator and Creator Collective.
 - Native coding agents: conversational guidance and reasoning.
@@ -182,7 +184,7 @@ Reuse means the existing file already does the job today. Extend means a later s
 | Run state and checkpoints | `scripts/genesis-run.js`; runtime `.ai/context/run_config.json` | Extend later | State is single run and local. `.ai/context/` is gitignored (see `.gitignore`). |
 | State awareness (R2) | `scripts/genesis-run.js`; runtime `.ai/context/run_config.json` | Extend later | `status` reports the next incomplete step for one local run. |
 | Decision history | `.cursor/skills/decision-trail/SKILL.md`; runtime `.ai/context/decisions.tsv` | Extend later | Candidate home for shared decision records. |
-| Authoritative context in the repo (A3) | `docs/PRODUCT_VS_GENOME_MISSION.md`, `.genome/mission.md`, `docs/GENOME_SCHEMA_REFERENCE.md` | Open (D7) | Record the options in `multiplayer-open-decisions.md`. |
+| Authoritative context in the repo (A3) | `docs/PRODUCT_VS_GENOME_MISSION.md`, `.genome/mission.md`, `docs/GENOME_SCHEMA_REFERENCE.md` | Accepted (D7) | See the decision in `multiplayer-open-decisions.md`. |
 | Framework Genome and Organism runtime | `.genome/`, `lib/`, `scripts/build.js` | Reuse | No change in this slice. |
 | Guided, wizard like prompts (A4) | `.cursor/commands/genesis_run.md` section 1b (asks mode when unclear) | Extend later | Cite as the existing pattern for one clear question. |
 | Native agent experience (A5) | `.cursor/commands/*.md` (nineteen command files on `main`) | Extend later | No change in this slice. |

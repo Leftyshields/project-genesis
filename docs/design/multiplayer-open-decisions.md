@@ -1,6 +1,6 @@
 # Multiplayer Genesis open decisions
 
-Register of decisions for multiplayer Genesis. **Ratified** and **accepted** decisions are binding as recorded in each section. Other recommendations stay OPEN until Brian records a choice.
+Register of decisions for multiplayer Genesis. **Ratified** and **accepted** decisions are binding as recorded in each section. Other recommendations are suggestions until Brian records a choice.
 
 Review update: ChatGPT's review, accepted by Brian on Dec 30, 2026, reframed D1 and D4, updated several recommendations, added D10 to D17, and set a decision order. D1 is a Working direction with decision type mapping still OPEN. Brian ratified D4 on Dec 30, 2026 (see D4). Brian accepted the recorded recommendations for **D6, D7, D10, D11, D12** on Dec 30, 2026 (see each section). For **D18**, Brian accepted formalization of the **Project Definition** stage on the same date; mechanics and schemas stay OPEN. Other decisions stay OPEN.
 
@@ -230,11 +230,11 @@ D10 to D17 were added by ChatGPT's review, accepted by Brian on Dec 30, 2026.
 
 Defines how individual captures become approved collective intent.
 
-**Options:** To be compared during design.
-
 **Decision** (accepted by Brian on Dec 30, 2026): Reconcile is callable from any of the nine engineering steps and during **Project Definition**; optional **initial** Reconcile between Capture and Explore when collective intent is needed; independent of routine checkpoints; outcomes are **resume** or **revisit** the earliest affected checkpoint with downstream invalidation; use a durable **reconciliation record** instead of pause flags. Reconciliation also applies to product vision, epic scope, priorities and roadmap changes, and must identify affected epics, stories, captures and active plans when approved product decisions change.
 
 **OPEN:** Artifact and approval contract for how captures become approved collective intent.
+
+**Options (artifact and approval contract only):** To be compared during design.
 
 **Prior recommendation** (ChatGPT's review, Dec 30, 2026): Endorse Reconcile placement in principle as above.
 
@@ -248,8 +248,6 @@ Related: R1 (intake), `docs/design/genesis-state-foundation.md`.
 
 Determines how distributed agents maintain consistent state and prevent race conditions.
 
-**Options:** To be compared during design.
-
 **Decision** (accepted by Brian on Dec 30, 2026): The orchestrator is the canonical **transition interface**, but checkout-local writes alone do not establish distributed authority. Use **local persistence** for individual development, **versioned shared persistence** for collaboration, **one transition contract** across both, and **explicit concurrency guarantees** (accept one revision advance, reject stale writes, refresh and retry) before enabling distributed writes. Authoritative state includes **backlog readiness** and **dependency state**, not only per-story workflow progression. This preserves D4 without an always-on server.
 
 **Prior recommendation** (ChatGPT's review, Dec 30, 2026): As above.
@@ -260,11 +258,9 @@ Related: R2 (intake), D7. Details in `docs/design/genesis-state-foundation.md` (
 
 ## D12. Runtime enforcement boundary
 
-**Status:** Accepted by Brian on Dec 30, 2026. Identity and authorization enforcement remains tied to **D14 OPEN**.
+**Status:** Accepted by Brian on Dec 30, 2026. Identity and authorization enforcement remains tied to **D14** (open).
 
 Defines what agents decide versus what deterministic code enforces.
-
-**Options:** To be compared during design.
 
 **Decision** (accepted by Brian on Dec 30, 2026): **Agents handle:** understanding intent, exploring possibilities, recommending decisions, identifying semantic conflicts, generating implementation, explaining outcomes. **Genesis enforces:** valid state transitions, required artifacts, approval requirements, identity and authorization (when D14 is settled), revision consistency, audit and validation gates, and **story eligibility** plus **dependency checks** for backlog execution. Only the authorized transition mechanism clears a governance block. Distinguish **workflow orchestrator** (`scripts/genesis-run.js`) from **Organism runtime** (`lib/`, `.genome/`); do not merge responsibilities. Skipping explanations must not skip approval or consent. Autonomous routine work must not rely on authorization until **D14** is settled.
 
@@ -346,7 +342,7 @@ Related: A5.
 
 ## D18. Product planning and work decomposition
 
-**Status:** OPEN. **Accepted by Brian on Dec 30, 2026:** formalize the **Project Definition** stage. **OPEN:** mechanics and schemas; formalization details for **Story Development** relative to epics, phases and work items beyond the existing nine-step loop.
+**Status:** Accepted by Brian on Dec 30, 2026: formalize the **Project Definition** stage. Mechanics and schemas stay open; formalization details for **Story Development** relative to epics, phases and work items beyond the existing nine-step loop stay open.
 
 Establishes the relationship between ideation, product definition, epics, phases, stories, work items and their execution.
 
