@@ -158,6 +158,16 @@ test('instantiate.sh copies repo and e2e works', () => {
       !pkg.scripts.test?.includes('instantiate.test.js'),
       'instantiated package.json must not run instantiate tests via npm test'
     );
+    assert.ok(
+      pkg.scripts.test?.includes('genesis-state.test.js'),
+      'instantiated npm test must include genesis-state tests'
+    );
+    assert.ok(
+      pkg.scripts.test?.includes('genesis-state-scenario10.e2e.test.js'),
+      'instantiated npm test must include genesis-state scenario tests'
+    );
+
+    execSync('npm test', { cwd: targetDir, encoding: 'utf-8', stdio: 'pipe' });
 
     const runPathOut = execSync('node scripts/run-path.js .genome/mission.md', {
       cwd: targetDir,

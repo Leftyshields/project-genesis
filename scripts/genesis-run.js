@@ -32,16 +32,24 @@ const {
   DECISIONS_REL,
 } = require('./decision-log.js');
 
-let _resolveRunConfigPath;
-function runConfigFilePath(repoRoot) {
-  if (!_resolveRunConfigPath) {
+let _genesisState;
+function genesisState() {
+  if (!_genesisState) {
     try {
-      _resolveRunConfigPath = require('../lib/genesis-state/active.js').resolveRunConfigPath;
+      _genesisState = require('../lib/genesis-state.js');
     } catch {
-      _resolveRunConfigPath = () => path.join(repoRoot, CONTEXT_DIR, RUN_CONFIG_FILE);
+      _genesisState = null;
     }
   }
-  return _resolveRunConfigPath(repoRoot);
+  return _genesisState;
+}
+
+function runConfigFilePath(repoRoot) {
+  const gs = genesisState();
+  if (gs && gs.stateStorePresent(repoRoot)) {
+    return gs.resolveRunConfigPath(repoRoot);
+  }
+  return path.join(repoRoot, CONTEXT_DIR, RUN_CONFIG_FILE);
 }
 
 const CONTEXT_DIR = '.ai/context';
@@ -61,7 +69,7 @@ const STEP_ORDER = [
   'postmortem',
 ];
 
-/** Required artifact paths (relative to repo root) per step. */
+/** Required artifact paths (relative to repo root) per step — legacy layout. */
 const STEP_ARTIFACTS = {
   capture: ['.ai/context/last_capture.md'],
   explore: ['.ai/context/last_explore.md'],
@@ -72,6 +80,16 @@ const STEP_ARTIFACTS = {
   qa: ['.ai/context/test_results.json'],
   postmortem: [], // issue-scoped; validated via --artifacts only
 };
+
+/** @param {string} repoRoot @param {string} stepName */
+function effectiveStepArtifacts(repoRoot, stepName) {
+  const gs = genesisState();
+  if (gs && gs.stateStorePresent(repoRoot) && gs.activeWorkItemId(repoRoot)) {
+    const scoped = gs.resolveScopedStepArtifacts(repoRoot, stepName);
+    if (scoped) return scoped;
+  }
+  return STEP_ARTIFACTS[stepName] || [];
+}
 
 /** @param {string[]} argv @param {NodeJS.ProcessEnv} env */
 function resolveMode(argv, env) {
@@ -106,6 +124,11 @@ function readRunConfig(repoRoot) {
 /** @param {string} repoRoot @param {object} config */
 function writeRunConfig(repoRoot, config) {
   const filePath = runConfigFilePath(repoRoot);
+  const gs = genesisState();
+  if (gs) {
+    gs.writeJsonAtomic(filePath, config);
+    return;
+  }
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
   fs.writeFileSync(filePath, `${JSON.stringify(config, null, 2)}\n`, 'utf-8');
 }
@@ -115,8 +138,9 @@ function writeRunConfig(repoRoot, config) {
  * @param {string} stepName
  * @param {string[]} customArtifacts
  */
-function mergeGateArtifacts(stepName, customArtifacts) {
-  const required = STEP_ARTIFACTS[stepName] || [];
+function mergeGateArtifacts(stepName, customArtifacts, repoRoot = null) {
+  const required =
+    repoRoot != null ? effectiveStepArtifacts(repoRoot, stepName) : STEP_ARTIFACTS[stepName] || [];
   if (!customArtifacts.length) return required;
   const merged = [...required];
   for (const p of customArtifacts) {
@@ -134,7 +158,16 @@ function runWorkflowComplete(config) {
 
 /** @param {string} repoRoot */
 function parseIssueIdFromCapture(repoRoot) {
-  const capturePath = contextPath(repoRoot, 'last_capture.md');
+  const captureArtifacts = effectiveStepArtifacts(repoRoot, 'capture');
+  const captureRel = captureArtifacts[0] || path.join(CONTEXT_DIR, 'last_capture.md');
+  return parseIssueIdFromCaptureAt(repoRoot, captureRel);
+}
+
+/** @param {string} repoRoot @param {string} captureRel */
+function parseIssueIdFromCaptureAt(repoRoot, captureRel) {
+  const capturePath = path.isAbsolute(captureRel)
+    ? captureRel
+    : path.join(repoRoot, captureRel);
   if (!fs.existsSync(capturePath)) return null;
   const content = fs.readFileSync(capturePath, 'utf-8');
   const match = content.match(/^# Issue ID\s*\r?\n(.+)/m);
@@ -171,7 +204,13 @@ function validateStepGate(repoRoot, stepName, options = {}) {
   }
 
   const config = readRunConfig(repoRoot);
-  const artifacts = mergeGateArtifacts(stepName, options.artifacts || []);
+  const artifacts = mergeGateArtifacts(stepName, options.artifacts || [], repoRoot);
+  const gs = genesisState();
+  if (gs && gs.stateStorePresent(repoRoot) && gs.activeWorkItemId(repoRoot)) {
+    for (const artifact of artifacts) {
+      gs.assertArtifactInActiveScope(repoRoot, artifact.replace(/\\/g, '/'));
+    }
+  }
   const missing = validateArtifactsExist(repoRoot, artifacts);
 
   if (options.requireOrder !== false && config) {
@@ -182,14 +221,18 @@ function validateStepGate(repoRoot, stepName, options = {}) {
   }
 
   if (stepName === 'capture') {
-    const issueId = parseIssueIdFromCapture(repoRoot);
+    const captureArtifacts = effectiveStepArtifacts(repoRoot, 'capture');
+    const captureRel = captureArtifacts[0] || path.join(CONTEXT_DIR, 'last_capture.md');
+    const issueId = parseIssueIdFromCaptureAt(repoRoot, captureRel);
     if (!issueId) {
-      missing.push('last_capture.md#Issue ID');
+      missing.push(`${captureRel}#Issue ID`);
     }
   }
 
-  if (stepName === 'create_plan' && !missing.includes('.ai/context/last_plan.md')) {
-    const planPath = contextPath(repoRoot, 'last_plan.md');
+  const planArtifacts = effectiveStepArtifacts(repoRoot, 'create_plan');
+  const planRel = planArtifacts[0] || '.ai/context/last_plan.md';
+  if (stepName === 'create_plan' && !missing.includes(planRel)) {
+    const planPath = path.isAbsolute(planRel) ? planRel : path.join(repoRoot, planRel);
     if (fs.existsSync(planPath)) {
       const captureId = parseIssueIdFromCapture(repoRoot);
       const planContent = fs.readFileSync(planPath, 'utf-8');
@@ -209,8 +252,34 @@ function validateStepGate(repoRoot, stepName, options = {}) {
  * @param {{ mode?: string, reflect?: boolean, issueId?: string | null, runId?: string, force?: boolean }} options
  */
 function initRun(repoRoot, options = {}) {
+  const gs = genesisState();
+  if (gs) {
+    gs.assertMayInitRun(repoRoot, options);
+    if (options.preserveSteps === false) {
+      options.force = true;
+    }
+  }
+
   const mode = options.mode || 'interactive';
-  const existing = readRunConfig(repoRoot);
+  let existing;
+  try {
+    existing = readRunConfig(repoRoot);
+  } catch (err) {
+    if (gs && options.authorizedByStateCli) {
+      existing = null;
+    } else {
+      throw err;
+    }
+  }
+  if (gs && options.workItemId) {
+    try {
+      gs.recoverRunState(repoRoot);
+      existing = readRunConfig(repoRoot);
+    } catch {
+      existing = existing || null;
+    }
+  }
+  const preserveSteps = options.preserveSteps !== false;
 
   if (existing && existing.mode !== mode) {
     if (existing.mode === 'interactive' && mode === 'autonomous' && !existing.halted) {
@@ -261,13 +330,16 @@ function initRun(repoRoot, options = {}) {
   const issueId =
     options.issueId !== undefined ? options.issueId : parseIssueIdFromCapture(repoRoot);
 
+  const workItemId = options.workItemId || gs?.activeWorkItemId(repoRoot) || existing?.work_item_id;
+
   const config = {
-    run_id: options.runId || `run-${Date.now()}`,
+    run_id: options.runId || existing?.run_id || `run-${Date.now()}`,
     issue_id: issueId,
+    work_item_id: workItemId || null,
     mode,
     reflect: options.reflect === true,
     started_at: existing?.started_at || new Date().toISOString(),
-    steps: existing?.steps || [],
+    steps: preserveSteps && existing?.steps ? existing.steps : [],
     halted: false,
     halt_step: null,
     halt_reason: null,
@@ -305,7 +377,7 @@ function stepComplete(repoRoot, stepName, artifacts = [], options = {}) {
     throw new Error(`Step order violation: expected "${next}", got "${stepName}"`);
   }
 
-  const gateArtifacts = mergeGateArtifacts(stepName, artifacts);
+  const gateArtifacts = mergeGateArtifacts(stepName, artifacts, repoRoot);
 
   if (!options.skipGateCheck) {
     const gate = validateStepGate(repoRoot, stepName, {
@@ -318,23 +390,32 @@ function stepComplete(repoRoot, stepName, artifacts = [], options = {}) {
   }
 
   const recordedArtifacts = gateArtifacts;
+  const gs = genesisState();
+  const workItemId = gs?.activeWorkItemId(repoRoot) || config.work_item_id || null;
 
-  config.steps.push({
+  const stepRecord = {
     name: stepName,
     status: 'completed',
     completed_at: new Date().toISOString(),
     artifacts: recordedArtifacts,
-  });
+    work_item_id: workItemId,
+    run_id: config.run_id,
+    state_revision: null,
+  };
+  config.steps.push(stepRecord);
 
-  writeRunConfig(repoRoot, config);
-  try {
-    const { recordStepOnActiveWorkItem } = require('../lib/genesis-state/syncRun.js');
-    recordStepOnActiveWorkItem(repoRoot, stepName, recordedArtifacts);
-  } catch {
-    /* state foundation optional until initialized */
+  if (gs && gs.stateStorePresent(repoRoot) && workItemId) {
+    const persisted = gs.persistStepCompletion(repoRoot, {
+      stepName,
+      artifacts: recordedArtifacts,
+      config,
+    });
+    stepRecord.state_revision = persisted.state_revision;
+  } else {
+    writeRunConfig(repoRoot, config);
   }
   logStepComplete(repoRoot, stepName, recordedArtifacts);
-  return config;
+  return readRunConfig(repoRoot) || config;
 }
 
 /** @param {string} repoRoot @param {string} step @param {string} reason */
@@ -541,8 +622,11 @@ module.exports = {
   validateStepGate,
   validateArtifactsExist,
   mergeGateArtifacts,
+  effectiveStepArtifacts,
   runWorkflowComplete,
   runConfigFilePath,
+  genesisState,
+  parseIssueIdFromCaptureAt,
   expectedNextStep,
   parseArtifactsArg,
   appendDecisionRow,

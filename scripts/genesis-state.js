@@ -11,12 +11,15 @@
  *   node scripts/genesis-state.js eligible
  *   node scripts/genesis-state.js approve-start <work_item_id> [--note text]
  *   node scripts/genesis-state.js start-story <work_item_id> [--mode interactive|autonomous]
+ *   node scripts/genesis-state.js start-one-off <work_item_id> [--mode interactive|autonomous]
+ *   node scripts/genesis-state.js baseline record [--note text]
  *   node scripts/genesis-state.js migrate --work-item-id <id>
+ *   node scripts/genesis-state.js migrate rollback
  */
 
 const fs = require('fs');
 const path = require('path');
-const genesis = require('../lib/genesis-state/index.js');
+const genesis = require('../lib/genesis-state.js');
 const { initRun } = require('./genesis-run.js');
 
 function usage() {
@@ -27,8 +30,14 @@ function usage() {
   node scripts/genesis-state.js backlog set --file <path>
   node scripts/genesis-state.js eligible
   node scripts/genesis-state.js approve-start <work_item_id>
-  node scripts/genesis-state.js start-story <work_item_id>
-  node scripts/genesis-state.js migrate --work-item-id <id>`);
+  node scripts/genesis-state.js start-story <work_item_id> [--mode interactive|autonomous]
+  node scripts/genesis-state.js start-one-off <work_item_id>
+  node scripts/genesis-state.js baseline record [--note text]
+  node scripts/genesis-state.js migrate --work-item-id <id>
+  node scripts/genesis-state.js migrate rollback
+
+Run init-project before migrate when adopting the project store on an existing repo.
+Legacy .ai/context/run_config.json remains readable until migrate completes.`);
 }
 
 function parseFlag(argv, name) {
@@ -58,15 +67,19 @@ if (require.main === module) {
     } else if (cmd === 'work-item' && argv[1] === 'create') {
       const id = parseFlag(argv, '--id');
       if (!id) throw new Error('work-item create requires --id');
+      const type = parseFlag(argv, '--type') || 'story';
+      if (type === 'story' && argv.includes('--direct-workflow')) {
+        throw new Error('--direct-workflow is not allowed for story work items; use start-one-off types');
+      }
       const dependsRaw = parseFlag(argv, '--depends-on');
       const record = genesis.createWorkItem(repoRoot, {
         work_item_id: id,
-        work_item_type: parseFlag(argv, '--type') || 'story',
+        work_item_type: type,
         epic_id: parseFlag(argv, '--epic-id'),
         phase_id: parseFlag(argv, '--phase-id'),
         capture_issue_id: parseFlag(argv, '--capture-issue-id'),
         depends_on: dependsRaw ? dependsRaw.split(',').map((s) => s.trim()) : [],
-        direct_workflow: argv.includes('--direct-workflow'),
+        direct_workflow: type !== 'story' && argv.includes('--direct-workflow'),
       });
       console.log(JSON.stringify(record, null, 2));
     } else if (cmd === 'backlog' && argv[1] === 'set') {
@@ -86,11 +99,28 @@ if (require.main === module) {
     } else if (cmd === 'start-story') {
       const workItemId = argv[1];
       if (!workItemId) throw new Error('start-story requires work_item_id');
-      genesis.assertMayStartStoryDevelopment(repoRoot, workItemId);
       const mode = parseFlag(argv, '--mode');
-      genesis.activateWorkItemForRun(repoRoot, workItemId, { mode });
-      const run = initRun(repoRoot, { mode: mode || 'interactive' });
-      console.log(JSON.stringify({ work_item_id: workItemId, run }, null, 2));
+      const result = genesis.startStoryDevelopment(repoRoot, workItemId, {
+        mode: mode || undefined,
+        initRun,
+      });
+      console.log(JSON.stringify(result, null, 2));
+    } else if (cmd === 'start-one-off') {
+      const workItemId = argv[1];
+      if (!workItemId) throw new Error('start-one-off requires work_item_id');
+      const mode = parseFlag(argv, '--mode');
+      const result = genesis.startOneOffWork(repoRoot, workItemId, {
+        mode: mode || undefined,
+        initRun,
+      });
+      console.log(JSON.stringify(result, null, 2));
+    } else if (cmd === 'baseline' && argv[1] === 'record') {
+      const note = parseFlag(argv, '--note');
+      const project = genesis.recordOperationalBaseline(repoRoot, { note: note || undefined });
+      console.log(JSON.stringify(project, null, 2));
+    } else if (cmd === 'migrate' && argv[1] === 'rollback') {
+      const result = genesis.rollbackMigration(repoRoot);
+      console.log(JSON.stringify(result, null, 2));
     } else if (cmd === 'migrate') {
       const workItemId = parseFlag(argv, '--work-item-id');
       if (!workItemId) throw new Error('migrate requires --work-item-id');
@@ -104,5 +134,3 @@ if (require.main === module) {
     process.exit(1);
   }
 }
-
-module.exports = {};
