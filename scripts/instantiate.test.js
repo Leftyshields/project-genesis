@@ -82,6 +82,107 @@ function runInstantiate(sourceDir, targetDir, extraArgs, options = {}) {
   return cpFallbackMeta;
 }
 
+function hasRsync() {
+  try {
+    execSync('command -v rsync', { encoding: 'utf-8', stdio: 'pipe' });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function buildExcludedSourceFixture() {
+  const dir = mkdtemp('pg-instantiate-exclude-source-');
+  fs.mkdirSync(path.join(dir, '.genome'), { recursive: true });
+  fs.writeFileSync(path.join(dir, '.genome', 'mission.md'), '# Mission\n\nFixture.\n', 'utf-8');
+  fs.writeFileSync(
+    path.join(dir, 'package.json'),
+    `${JSON.stringify({ name: 'pg-instantiate-exclude-source', version: '0.0.0', private: true }, null, 2)}\n`,
+    'utf-8'
+  );
+  fs.writeFileSync(path.join(dir, 'README.md'), 'fixture-readme\n', 'utf-8');
+  fs.mkdirSync(path.join(dir, '.git', 'objects'), { recursive: true });
+  fs.writeFileSync(path.join(dir, '.git', 'HEAD'), 'ref: refs/heads/source-branch\n', 'utf-8');
+  fs.mkdirSync(path.join(dir, '.logs'), { recursive: true });
+  fs.writeFileSync(path.join(dir, '.logs', 'app.log'), 'source-log\n', 'utf-8');
+  fs.mkdirSync(path.join(dir, '.ai', 'secret'), { recursive: true });
+  fs.writeFileSync(path.join(dir, '.ai', 'secret', 'ctx.md'), 'source-ai-secret\n', 'utf-8');
+  fs.mkdirSync(path.join(dir, 'node_modules', 'source-pkg'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'node_modules', 'source-pkg', 'index.js'), '// source-nm\n', 'utf-8');
+  fs.mkdirSync(path.join(dir, '.tmp-build'), { recursive: true });
+  fs.writeFileSync(path.join(dir, '.tmp-build', 'artifact'), 'source-tmp\n', 'utf-8');
+  return dir;
+}
+
+function buildNestedNodeModulesFixture() {
+  const dir = mkdtemp('pg-instantiate-nested-nm-');
+  fs.mkdirSync(path.join(dir, '.genome'), { recursive: true });
+  fs.writeFileSync(path.join(dir, '.genome', 'mission.md'), '# Mission\n\nFixture.\n', 'utf-8');
+  fs.writeFileSync(
+    path.join(dir, 'package.json'),
+    `${JSON.stringify({ name: 'pg-instantiate-nested-nm', version: '0.0.0', private: true }, null, 2)}\n`,
+    'utf-8'
+  );
+  fs.mkdirSync(path.join(dir, 'packages', 'app'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'packages', 'app', 'index.js'), 'export {};\n', 'utf-8');
+  fs.mkdirSync(path.join(dir, 'packages', 'app', 'node_modules', 'dep'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'packages', 'app', 'node_modules', 'dep', 'x.js'), 'nested\n', 'utf-8');
+  return dir;
+}
+
+function seedTargetExcludedMarkers(targetDir, markerPrefix = 'target-owned-') {
+  fs.writeFileSync(path.join(targetDir, 'package.json'), '{"name":"existing","private":true}\n', 'utf-8');
+  fs.mkdirSync(path.join(targetDir, '.git', 'objects'), { recursive: true });
+  fs.writeFileSync(path.join(targetDir, '.git', 'HEAD'), `${markerPrefix}git-head\n`, 'utf-8');
+  fs.mkdirSync(path.join(targetDir, '.logs'), { recursive: true });
+  fs.writeFileSync(path.join(targetDir, '.logs', 'app.log'), `${markerPrefix}log\n`, 'utf-8');
+  fs.mkdirSync(path.join(targetDir, '.ai', 'work'), { recursive: true });
+  fs.writeFileSync(path.join(targetDir, '.ai', 'work', 'state.md'), `${markerPrefix}ai\n`, 'utf-8');
+  fs.mkdirSync(path.join(targetDir, 'node_modules', 'local-pkg'), { recursive: true });
+  fs.writeFileSync(path.join(targetDir, 'node_modules', 'local-pkg', 'index.js'), `${markerPrefix}nm\n`, 'utf-8');
+  fs.mkdirSync(path.join(targetDir, '.tmp-cache'), { recursive: true });
+  fs.writeFileSync(path.join(targetDir, '.tmp-cache', 'data'), `${markerPrefix}tmp\n`, 'utf-8');
+}
+
+function assertFreshInstallSkipsSourceExcludes(targetDir, label) {
+  assert.ok(fs.existsSync(path.join(targetDir, 'README.md')), `${label}: ordinary files copied`);
+  assert.ok(!fs.existsSync(path.join(targetDir, '.git', 'HEAD')), `${label}: source .git not copied`);
+  assert.ok(!fs.existsSync(path.join(targetDir, '.logs', 'app.log')), `${label}: source .logs not copied`);
+  assert.ok(!fs.existsSync(path.join(targetDir, '.ai', 'secret')), `${label}: source .ai tree not copied`);
+  assert.ok(!fs.existsSync(path.join(targetDir, 'node_modules')), `${label}: source node_modules not copied`);
+  assert.ok(!fs.existsSync(path.join(targetDir, '.tmp-build')), `${label}: source .tmp-* not copied`);
+  assert.ok(fs.existsSync(path.join(targetDir, '.ai', 'context')), `${label}: .ai/context created`);
+  assert.ok(fs.statSync(path.join(targetDir, '.ai', 'context')).isDirectory());
+}
+
+function assertTargetExcludedMarkersPreserved(targetDir, markerPrefix, label) {
+  assert.strictEqual(
+    fs.readFileSync(path.join(targetDir, '.git', 'HEAD'), 'utf-8'),
+    `${markerPrefix}git-head\n`,
+    `${label}: .git preserved`
+  );
+  assert.strictEqual(
+    fs.readFileSync(path.join(targetDir, '.logs', 'app.log'), 'utf-8'),
+    `${markerPrefix}log\n`,
+    `${label}: .logs preserved`
+  );
+  assert.strictEqual(
+    fs.readFileSync(path.join(targetDir, '.ai', 'work', 'state.md'), 'utf-8'),
+    `${markerPrefix}ai\n`,
+    `${label}: .ai preserved`
+  );
+  assert.strictEqual(
+    fs.readFileSync(path.join(targetDir, 'node_modules', 'local-pkg', 'index.js'), 'utf-8'),
+    `${markerPrefix}nm\n`,
+    `${label}: node_modules preserved`
+  );
+  assert.strictEqual(
+    fs.readFileSync(path.join(targetDir, '.tmp-cache', 'data'), 'utf-8'),
+    `${markerPrefix}tmp\n`,
+    `${label}: .tmp-* preserved`
+  );
+}
+
 function assertNoIntakeCopied(targetDir, label) {
   assert.ok(
     fs.existsSync(path.join(targetDir, 'docs', otherDocName)),
@@ -199,5 +300,87 @@ test('instantiate.sh cp fallback --force keeps same named docs/design file', () 
     fs.rmSync(targetDir, { recursive: true, force: true });
     fs.rmSync(sourceDir, { recursive: true, force: true });
     if (cpMeta?.binDir) fs.rmSync(cpMeta.binDir, { recursive: true, force: true });
+  }
+});
+
+test('instantiate.sh cp fallback fresh install skips source excluded entries', () => {
+  const sourceDir = buildExcludedSourceFixture();
+  const targetDir = mkdtemp();
+  let cpMeta;
+  try {
+    cpMeta = runInstantiate(sourceDir, targetDir, '--no-verify', { cpFallback: true });
+    assert.ok(cpMeta && fs.existsSync(cpMeta.proofFile), 'cp fallback branch ran (not rsync)');
+    assertFreshInstallSkipsSourceExcludes(targetDir, 'cp fallback fresh');
+  } finally {
+    fs.rmSync(targetDir, { recursive: true, force: true });
+    fs.rmSync(sourceDir, { recursive: true, force: true });
+    if (cpMeta?.binDir) fs.rmSync(cpMeta.binDir, { recursive: true, force: true });
+  }
+});
+
+test('instantiate.sh rsync path fresh install skips source excluded entries', { skip: !hasRsync() }, () => {
+  const sourceDir = buildExcludedSourceFixture();
+  const targetDir = mkdtemp();
+  try {
+    runInstantiate(sourceDir, targetDir, '--no-verify');
+    assertFreshInstallSkipsSourceExcludes(targetDir, 'rsync fresh');
+  } finally {
+    fs.rmSync(targetDir, { recursive: true, force: true });
+    fs.rmSync(sourceDir, { recursive: true, force: true });
+  }
+});
+
+test('instantiate.sh cp fallback --force preserves target excluded entries', () => {
+  const sourceDir = buildExcludedSourceFixture();
+  const targetDir = mkdtemp();
+  const markerPrefix = 'target-owned-';
+  let cpMeta;
+  try {
+    seedTargetExcludedMarkers(targetDir, markerPrefix);
+    cpMeta = runInstantiate(sourceDir, targetDir, '--force --no-verify', { cpFallback: true });
+    assert.ok(cpMeta && fs.existsSync(cpMeta.proofFile), 'cp fallback branch ran (not rsync)');
+    assertTargetExcludedMarkersPreserved(targetDir, markerPrefix, 'cp fallback --force');
+    assert.ok(fs.existsSync(path.join(targetDir, 'README.md')), 'cp fallback --force: genesis files still copied');
+  } finally {
+    fs.rmSync(targetDir, { recursive: true, force: true });
+    fs.rmSync(sourceDir, { recursive: true, force: true });
+    if (cpMeta?.binDir) fs.rmSync(cpMeta.binDir, { recursive: true, force: true });
+  }
+});
+
+test('instantiate.sh cp fallback --force preserves target .git when it is a gitfile', () => {
+  const sourceDir = buildExcludedSourceFixture();
+  const targetDir = mkdtemp();
+  const gitfile = `gitdir: ${path.join(targetDir, '.git-worktree')}\n`;
+  let cpMeta;
+  try {
+    fs.writeFileSync(path.join(targetDir, 'package.json'), '{"name":"existing","private":true}\n', 'utf-8');
+    fs.writeFileSync(path.join(targetDir, '.git'), gitfile, 'utf-8');
+    fs.mkdirSync(path.join(targetDir, '.git-worktree'), { recursive: true });
+
+    cpMeta = runInstantiate(sourceDir, targetDir, '--force --no-verify', { cpFallback: true });
+    assert.ok(cpMeta && fs.existsSync(cpMeta.proofFile), 'cp fallback branch ran (not rsync)');
+    assert.strictEqual(fs.readFileSync(path.join(targetDir, '.git'), 'utf-8'), gitfile, 'gitfile preserved');
+    assert.ok(fs.statSync(path.join(targetDir, '.git')).isFile(), '.git remains a file');
+  } finally {
+    fs.rmSync(targetDir, { recursive: true, force: true });
+    fs.rmSync(sourceDir, { recursive: true, force: true });
+    if (cpMeta?.binDir) fs.rmSync(cpMeta.binDir, { recursive: true, force: true });
+  }
+});
+
+test('instantiate.sh rsync path excludes nested node_modules', { skip: !hasRsync() }, () => {
+  const sourceDir = buildNestedNodeModulesFixture();
+  const targetDir = mkdtemp();
+  try {
+    runInstantiate(sourceDir, targetDir, '--no-verify');
+    assert.ok(fs.existsSync(path.join(targetDir, 'packages', 'app', 'index.js')), 'app sources copied');
+    assert.ok(
+      !fs.existsSync(path.join(targetDir, 'packages', 'app', 'node_modules')),
+      'nested node_modules must not be copied'
+    );
+  } finally {
+    fs.rmSync(targetDir, { recursive: true, force: true });
+    fs.rmSync(sourceDir, { recursive: true, force: true });
   }
 });

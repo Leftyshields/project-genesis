@@ -129,6 +129,12 @@ else
           cp -r "$docitem" "$TARGET/docs/" 2>/dev/null || true
         done
       else
+        case "$name" in
+          .git|.logs|.ai|node_modules) continue ;;
+        esac
+        case "$name" in
+          .tmp-*) continue ;;
+        esac
         cp -r "$item" "$TARGET/" 2>/dev/null || true
       fi
     done
@@ -137,11 +143,13 @@ else
       name=$(basename "$f")
       [ "$name" = "." ] && continue
       [ "$name" = ".." ] && continue
+      case "$name" in
+        .git|.logs|.ai|node_modules) continue ;;
+      esac
+      case "$name" in
+        .tmp-*) continue ;;
+      esac
       cp -r "$f" "$TARGET/"
-    done 2>/dev/null || true
-    rm -rf "$TARGET/.git" "$TARGET/.logs" "$TARGET/.ai" "$TARGET/node_modules" 2>/dev/null || true
-    for t in "$TARGET"/.tmp-*; do
-      [ -e "$t" ] && rm -rf "$t"
     done 2>/dev/null || true
   fi
 fi
