@@ -3,7 +3,7 @@
 # Instantiate Project Genesis into a new project directory (copy-all-except).
 # E2E definition: after copy, "npm test" and "node scripts/run-path.js .genome/mission.md" must work.
 #
-# Excludes: .git .logs/ .ai/ .tmp-* node_modules (then creates empty .ai/context/)
+# Excludes: .git .logs/ .ai/ .tmp-* node_modules docs/design/ (then creates empty .ai/context/)
 # (Do not add excludes that would break e2e; see above.)
 #
 # Usage: instantiate.sh <pg-source-dir> <target-dir> [--force] [--no-verify]
@@ -104,9 +104,24 @@ if command -v rsync >/dev/null 2>&1; then
     --exclude='.ai/' \
     --exclude='.tmp-*' \
     --exclude='node_modules' \
+    --exclude='docs/design/' \
     "$SOURCE/" "$TARGET/"
+elif command -v tar >/dev/null 2>&1; then
+  (cd "$SOURCE" && tar cf - \
+    --exclude='.git' \
+    --exclude='.logs' \
+    --exclude='.ai' \
+    --exclude='.tmp-*' \
+    --exclude='node_modules' \
+    --exclude='./docs/design' \
+    .) | (cd "$TARGET" && tar xf -)
 else
   # Fallback: cp then remove excluded dirs (skip cp if source empty to avoid glob issues)
+  PRESERVE_DESIGN=""
+  if [ "$FORCE" -eq 1 ] && [ -d "$TARGET/docs/design" ]; then
+    PRESERVE_DESIGN=$(mktemp -d)
+    cp -r "$TARGET/docs/design/." "$PRESERVE_DESIGN/" 2>/dev/null || true
+  fi
   if [ -n "$(ls -A "$SOURCE" 2>/dev/null)" ]; then
     cp -r "$SOURCE"/* "$TARGET/" 2>/dev/null || true
     for f in "$SOURCE"/.*; do
@@ -120,6 +135,19 @@ else
     for t in "$TARGET"/.tmp-*; do
       [ -e "$t" ] && rm -rf "$t"
     done 2>/dev/null || true
+    if [ -d "$SOURCE/docs/design" ]; then
+      if [ -n "$PRESERVE_DESIGN" ]; then
+        for srcf in "$SOURCE/docs/design"/*; do
+          [ -e "$srcf" ] || continue
+          rm -f "$TARGET/docs/design/$(basename "$srcf")"
+        done
+        mkdir -p "$TARGET/docs/design"
+        cp -rn "$PRESERVE_DESIGN/." "$TARGET/docs/design/" 2>/dev/null || true
+        rm -rf "$PRESERVE_DESIGN"
+      else
+        rm -rf "$TARGET/docs/design"
+      fi
+    fi
   fi
 fi
 

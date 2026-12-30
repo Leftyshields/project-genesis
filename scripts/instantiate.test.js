@@ -55,3 +55,54 @@ test('instantiate.sh copies repo and e2e works', () => {
     fs.rmSync(targetDir, { recursive: true, force: true });
   }
 });
+
+test('instantiate.sh does not copy docs/design intake docs', () => {
+  const targetDir = mkdtemp();
+  try {
+    execSync(`sh "${scriptPath}" "${repoRoot}" "${targetDir}" --no-verify`, {
+      cwd: repoRoot,
+      stdio: 'pipe',
+      encoding: 'utf-8',
+    });
+
+    assert.ok(
+      fs.existsSync(path.join(targetDir, 'docs', 'WORKFLOW_COURSE.md')),
+      'other docs still copied'
+    );
+    const intakePath = path.join(targetDir, 'docs', 'design', 'multiplayer-intake.md');
+    assert.ok(
+      !fs.existsSync(intakePath),
+      'docs/design multiplayer intake must not be copied into instantiated projects'
+    );
+  } finally {
+    fs.rmSync(targetDir, { recursive: true, force: true });
+  }
+});
+
+test('instantiate.sh --force keeps pre-existing docs/design files', () => {
+  const targetDir = mkdtemp();
+  const keepPath = path.join(targetDir, 'docs', 'design', 'project-only.md');
+  try {
+    fs.mkdirSync(path.join(targetDir, 'docs', 'design'), { recursive: true });
+    fs.writeFileSync(keepPath, 'stays\n', 'utf-8');
+
+    execSync(`sh "${scriptPath}" "${repoRoot}" "${targetDir}" --force --no-verify`, {
+      cwd: repoRoot,
+      stdio: 'pipe',
+      encoding: 'utf-8',
+    });
+
+    assert.ok(fs.existsSync(keepPath), 'pre-existing docs/design file survives forced instantiate');
+    assert.strictEqual(
+      fs.readFileSync(keepPath, 'utf-8'),
+      'stays\n',
+      'pre-existing file content unchanged'
+    );
+    assert.ok(
+      !fs.existsSync(path.join(targetDir, 'docs', 'design', 'multiplayer-intake.md')),
+      'source intake docs must not be copied on force'
+    );
+  } finally {
+    fs.rmSync(targetDir, { recursive: true, force: true });
+  }
+});

@@ -2,7 +2,7 @@
 
 Register of decisions for multiplayer Genesis. Recommendations below are suggestions only. None are requirements until Brian chooses and records a decision.
 
-Review update: ChatGPT's review, accepted by Brian on Dec 30, 2026, reframed D1 and D4, updated several recommendations, added D10 to D17, and set a decision order. D1 and D4 carry a Working direction. Other recommendations remain suggestions, and those decisions stay OPEN until Brian records a choice.
+Review update: ChatGPT's review, accepted by Brian on Dec 30, 2026, reframed D1 and D4, updated several recommendations, added D10 to D17, and set a decision order. D1 is a Working direction with decision type mapping still OPEN. D4 is a Working direction to be ratified by Brian before runtime design. Other recommendations remain suggestions, and other decisions stay OPEN until Brian records a choice.
 
 Related intake: `docs/design/multiplayer-intake.md`. Parent Capture: issue #31.
 
