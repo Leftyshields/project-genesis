@@ -48,7 +48,7 @@ Who approves what, by decision type and impact.
 
 Reframe from ChatGPT's review, accepted by Brian on Dec 30, 2026: Unanimous, quorum, delegated and advisory governance can coexist in one project, chosen by the type and impact of each decision rather than one project wide setting. Example from the review: product vision changes need collective approval; domain decisions are delegated; contributors give advisory input; routine implementation proceeds autonomously.
 
-**Recommendation:** Recommendation (ChatGPT's review, accepted by Brian on Dec 30, 2026): (f), configurable authority by decision type, with no universal approval model. Earlier recommendation (e) is superseded. Which decision types map to which authority stays OPEN.
+**Recommendation** (ChatGPT's review, accepted by Brian on Dec 30, 2026): (f), configurable authority by decision type, with no universal approval model. Earlier recommendation (e) is superseded. Which decision types map to which authority stays OPEN.
 
 ---
 
@@ -66,7 +66,7 @@ How learnings reach the originating Genesis repo.
 
 (c) Autonomous within set bounds.
 
-**Recommendation:** Recommendation (ChatGPT's review, accepted by Brian on Dec 30, 2026): (b) Review required initially, with explicit authorization before any external submission. This matches the earlier recommendation.
+**Recommendation** (ChatGPT's review, accepted by Brian on Dec 30, 2026): (b) Review required initially, with explicit authorization before any external submission. This matches the earlier recommendation.
 
 ---
 
@@ -84,7 +84,7 @@ How a collaborator enters genesis mode in their agent.
 
 (c) Decide after trying guided flows.
 
-**Recommendation:** Recommendation (ChatGPT's review, accepted by Brian on Dec 30, 2026): (a) adopt "Enter Genesis Mode" while keeping existing commands working. Earlier recommendation (c) is superseded. Brian has not chosen the phrase himself; this is review feedback.
+**Recommendation** (ChatGPT's review, accepted by Brian on Dec 30, 2026): (a) adopt "Enter Genesis Mode" while keeping existing commands working. Earlier recommendation (c) is superseded. Brian has not chosen the phrase himself; this is review feedback.
 
 ---
 
@@ -102,7 +102,7 @@ How single creator and multi creator projects relate. ChatGPT's review, accepted
 
 (c) One internal architecture supporting one to N creators, with collaboration optional in the experience and existing single creator workflows kept familiar. Backward compatibility does not need two architectures.
 
-**Recommendation:** Recommendation (ChatGPT's review, accepted by Brian on Dec 30, 2026): (c). Earlier recommendation (b) is superseded. ChatGPT recommended settling D4 before runtime design.
+**Recommendation** (ChatGPT's review, accepted by Brian on Dec 30, 2026): (c). Earlier recommendation (b) is superseded. ChatGPT recommended settling D4 before runtime design.
 
 ---
 
@@ -120,7 +120,7 @@ What happens when not every expected creator has filed a capture.
 
 (c) Proceed with whoever submitted.
 
-**Recommendation:** Recommendation (ChatGPT's review, accepted by Brian on Dec 30, 2026): (a) wait and identify missing required inputs, and prevent unauthorized progression. Pending D1.
+**Recommendation** (ChatGPT's review, accepted by Brian on Dec 30, 2026): (a) wait and identify missing required inputs, and prevent unauthorized progression. Pending D1.
 
 ---
 
@@ -136,7 +136,7 @@ Whether the coding agent talks to Genesis or becomes Genesis.
 
 (b) The agent becomes Genesis.
 
-**Recommendation:** Recommendation (ChatGPT's review, accepted by Brian on Dec 30, 2026): (a) the native agent is the conversational interface, and Genesis is the governing protocol with enforceable runtime contracts. Brian named both options in turn 18.
+**Recommendation** (ChatGPT's review, accepted by Brian on Dec 30, 2026): (a) the native agent is the conversational interface, and Genesis is the governing protocol with enforceable runtime contracts. Brian named both options in turn 18.
 
 ---
 
@@ -156,7 +156,7 @@ Where durable multi creator project context is stored in the repo.
 
 (d) Versioned authoritative project context, separate from private local context and from framework Genome configuration.
 
-**Recommendation:** Recommendation (ChatGPT's review, accepted by Brian on Dec 30, 2026): (d). Earlier recommendation (c) is superseded. The exact location and layout stay OPEN.
+**Recommendation** (ChatGPT's review, accepted by Brian on Dec 30, 2026): (d). Earlier recommendation (c) is superseded. The exact location and layout stay OPEN.
 
 ---
 
@@ -174,7 +174,7 @@ R3 records that creators must understand mode implications and whether they can 
 
 (b) Keep today's behavior.
 
-**Recommendation:** Recommendation (ChatGPT's review, accepted by Brian on Dec 30, 2026): (a) explain implications and allow safe switching at checkpoints without losing progress. On `main`, `init --autonomous` upgrades interactive to autonomous and preserves completed steps. Downgrading autonomous to interactive is rejected by `scripts/genesis-run.js`; starting fresh or downgrading requires deleting `.ai/context/run_config.json` per `.cursor/commands/genesis_run.md`.
+**Recommendation** (ChatGPT's review, accepted by Brian on Dec 30, 2026): (a) explain implications and allow safe switching at checkpoints without losing progress. On `main`, `init --autonomous` upgrades interactive to autonomous and preserves completed steps. Downgrading autonomous to interactive is rejected by `scripts/genesis-run.js`; starting fresh or downgrading requires deleting `.ai/context/run_config.json` per `.cursor/commands/genesis_run.md`.
 
 ---
 
@@ -194,11 +194,11 @@ Division of design, implementation, and review work after this intake slice.
 
 (d) Coding agent implements, an independent agent reviews, and the creator authorizes material decisions.
 
-**Recommendation:** Recommendation (ChatGPT's review, accepted by Brian on Dec 30, 2026): (d). Earlier recommendation (a) is superseded. Brian left this open in turn 29.
+**Recommendation** (ChatGPT's review, accepted by Brian on Dec 30, 2026): (d). Earlier recommendation (a) is superseded. Brian left this open in turn 29.
 
 ---
 
-Added by ChatGPT's review, accepted by Brian on Dec 30, 2026.
+D10 to D17 were added by ChatGPT's review, accepted by Brian on Dec 30, 2026.
 
 ## D10. Capture and Reconcile contract
 

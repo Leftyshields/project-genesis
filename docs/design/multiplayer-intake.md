@@ -12,7 +12,7 @@ Nothing in this document authorizes implementation. Runtime behavior, commands, 
 
 ## Classification
 
-ChatGPT's review, accepted by Brian on Dec 30, 2026, adopted four categories:
+These four categories come from ChatGPT's review, accepted by Brian on Dec 30, 2026:
 
 | Category | Meaning |
 |----------|---------|
@@ -49,22 +49,24 @@ Per ChatGPT's review, accepted by Brian on Dec 30, 2026, a question can still in
 
 Brian's questions are listed here with the category each now carries:
 
-| Turn | Category now | Source |
-|------|--------------|--------|
-| 3 | Working direction (D4) | ChatGPT's review, accepted by Brian on Dec 30, 2026 |
-| 4 | Unchanged: question asking how to facilitate vision differences; the method stays a Proposed solution | Not reclassified by the review |
-| 5, 6, 7, 11 | Proposed solution (walkthroughs requested) | Unchanged |
-| 9 (Capture Issues) | Working direction (R1) | ChatGPT's review, accepted by Brian on Dec 30, 2026 |
-| 12 | Open decision (D1, D5) | Unchanged |
-| 13 | Proposed solution | Unchanged |
-| 14 | Unchanged: question about later requirements; routing stays a Proposed solution | Not reclassified by the review |
-| 15 | Agreed requirement via A3 (shared repo context) | Already recorded in A3 |
-| 16 | Agreed requirement: existing projects can be upgraded to collaboration (R4); architecture is a Working direction (D4) | ChatGPT's review, accepted by Brian on Dec 30, 2026 |
-| 18 | Agreed requirement: creators must understand mode implications and whether modes can switch (R3); switching mechanics stay Open decision (D8) | ChatGPT's review, accepted by Brian on Dec 30, 2026 |
-| 19 | Open decision (D3) | Unchanged |
-| 20 | Agreed requirement: state awareness across greenfield, mid process resume and Day 2 (R2) | ChatGPT's review, accepted by Brian on Dec 30, 2026 |
-| 27 | Agreed requirement via A11: consistency with the original runtime vision (R6); runtime architecture stays a Proposed solution | ChatGPT's review, accepted by Brian on Dec 30, 2026 |
-| 29 | Open decision (D9) | Unchanged |
+| Turn | Request (summary) | Category now | Source |
+|------|-------------------|--------------|--------|
+| 3 | Whether the framework could extend for multi creator mode on top of existing single creator. | Working direction (D4) | ChatGPT's review, accepted by Brian on Dec 30, 2026 |
+| 4 | How to facilitate vision differences. | Unchanged: question asking how to facilitate vision differences; the method stays a Proposed solution | Not reclassified by the review |
+| 5, 6, 7, 11 | Walkthroughs (two creator scenario, discussion and approval, GitHub flow, instantiation). | Proposed solution (walkthroughs requested) | Unchanged |
+| 9 (Capture Issues) | Whether the inputs would be Capture Issues. | Working direction (R1) | ChatGPT's review, accepted by Brian on Dec 30, 2026 |
+| 12 | Whether Genesis detects missing captures, how many collaborators are possible, whether a whole team could work on this. | Open decision (D1, D5) | Unchanged |
+| 13 | Whether plan, build and validate would run in autonomous mode. | Proposed solution | Unchanged |
+| 14 | What happens after day 0 when new requirements arrive. "That covers day 0" does not approve earlier turns. | Unchanged: question about later requirements; routing stays a Proposed solution | Not reclassified by the review |
+| 15 | Whether day 0 and day 2 context would become context files in the repo. | Agreed requirement via A3 (shared repo context) | Already recorded in A3 |
+| 16 | Whether single contributor mode must fit the new system and whether an existing project could upgrade to multi contributor. | Agreed requirement: existing projects can be upgraded to collaboration (R4); architecture is a Working direction (D4) | ChatGPT's review, accepted by Brian on Dec 30, 2026 |
+| 18 | Concern that "how involved" is an important decision users may not understand, including whether they can switch modes. | Agreed requirement: creators must understand mode implications and whether modes can switch (R3); switching mechanics stay Open decision (D8) | ChatGPT's review, accepted by Brian on Dec 30, 2026 |
+| 19 | What instantiation language would put the agent into genesis mode. | Open decision (D3) | Unchanged |
+| 20 | Whether the agent should know process position and offer options (stated as questions). | Agreed requirement: state awareness across greenfield, mid process resume and Day 2 (R2) | ChatGPT's review, accepted by Brian on Dec 30, 2026 |
+| 27 | Whether Genesis would require a runtime for all of this. | Agreed requirement via A11: consistency with the original runtime vision (R6); runtime architecture stays a Proposed solution | ChatGPT's review, accepted by Brian on Dec 30, 2026 |
+| 29 | Whether the design work could stay in the current tool or should hand off to another agent. | Open decision (D9) | Unchanged |
+
+### Reclassified items
 
 Reclassifications from ChatGPT's review, accepted by Brian on Dec 30, 2026:
 
@@ -150,7 +152,7 @@ Candidate acceptance criteria from ChatGPT's review, accepted by Brian on Dec 30
 | H5 | Reflection identifies friction and measures whether later improvements reduce it. | Each recorded friction item has a measure, and a later run reports that measure again after the improvement. |
 | H6 | Overarching: "A person unfamiliar with Genesis should be able to join an existing project, collaborate productively through their native agent and contribute to the evolution of Genesis without having to understand its internal architecture." | In an end to end trial, a person new to Genesis joins, completes one contribution and submits one improvement, all through their agent, without being asked about internal architecture. |
 
-The pass checks are a Proposed solution from Product. ChatGPT's review gave the criteria but no measures. Sample sizes and time limits are set when the related slice is designed.
+The pass checks are a Proposed solution added for this PR. ChatGPT's review gave the criteria but no measures. Sample sizes and time limits are set when the related slice is designed.
 
 ## Architecture sketch from the review
 
