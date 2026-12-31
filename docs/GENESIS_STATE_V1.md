@@ -31,27 +31,25 @@ When governance is engaged, `status` can also repair derived state. It rebuilds 
 
 ## Store lock recovery
 
-Genesis uses a single exclusive store lock file at `.genesis/project/.store.lock`. Mutating commands publish the lock atomically using a private temp file plus `link()` with `O_EXCL`. If the lock file already exists, Genesis **refuses** the mutation. It never deletes or reclaims an existing lock automatically, no matter how old the file is, whether the pid looks dead, or which host wrote it. An unavailable store is better than a corrupted store.
+Genesis uses a single exclusive store lock file at `.genesis/project/.store.lock`. Mutating commands create the lock in one safe step. If the lock file already exists, Genesis **refuses** the mutation. It never deletes or reclaims an existing lock automatically, no matter how old the file is, whether the pid looks dead, or which host wrote it. An unavailable store is better than a corrupted store.
 
-While the lock is busy, read-only inspection (`status`, `eligible`, `artifact-path`, `validate-gate`) still works and does not write recovery files or change lock state.
+While the lock is busy, read-only inspection (`status`, `eligible`, and `artifact-path`) still works and does not write recovery files or change lock state. `validate-gate` exits with a busy error like mutating commands.
 
 **Lock file format (informational):** Normal locks use four lines: pid, hostname, token (hex), then process start time (clock ticks on Linux, milliseconds elsewhere). Legacy locks may have only pid and hostname. Busy errors include whatever could be read safely for operators.
 
 **Manual recovery** when you see `store lock is busy`:
 
 1. Stop every `genesis-state` and `genesis-run` process on **every** host that uses this repository. Make sure nothing new starts.
-2. Confirm the owner shown in the error is gone (check pid on the listed host).
+2. Check that the process ID in the error is no longer running on the host it names.
 3. Delete `.genesis/project/.store.lock` only after step 1.
-4. Optionally remove leftover files from older Genesis versions in the same directory: `.store.lock.reclaim`, `.store.lock.reclaim.gen-*`, and `.store.lock.tmp-*`. Leftover temp files from a crashed acquire never block a new acquire; you may ignore them or delete them after the holder is stopped.
+4. Optionally remove leftover files from older Genesis versions in the same directory: `.genesis/project/.store.lock.reclaim`, `.genesis/project/.store.lock.reclaim.gen-*`, and `.genesis/project/.store.lock.tmp-*`. Leftover temp files from a crashed acquire never block a new acquire; you may ignore them or delete them after the holder is stopped.
 5. Retry your command.
 
-Do not delete the lock while a Genesis writer is still running.
+Do not delete the lock while a Genesis command that changes state is still running.
 
 ## Governed QA test runs
 
-Governed `genesis-run test` uses a monotonic **QA generation** per work item. Each run gets a unique execution id (`randomUUID`) and its own evidence directory under `.ai/context/genesis/runs/<work_item_id>/artifacts/qa_exec_<execution_id>/` (log plus `test_results.json`). Concurrent test runs are allowed.
-
-`npm test` runs without the store lock. Prepare reserves the next generation under the lock; finalize takes the lock briefly and updates the authoritative scoped `test_results.json` only when this execution's generation is still the latest **and** the work item is still open with the same run id and revision. Older executions keep their evidence but cannot supersede a newer one. If the newest execution never finalizes, QA stays **incomplete** even when an older run passed; gates do not treat stale passes as current.
+Each `genesis-run test` run gets its own ID and a run number when it starts. Its log and results are saved in their own folder, `.ai/context/genesis/runs/<work_item_id>/artifacts/qa_exec_<execution_id>/`, so runs never overwrite each other. You can start more than one run while QA is still in progress. Only the newest run's result counts. An older run keeps its evidence but can't replace a newer result. If the newest run never finishes, QA stays incomplete, even if an older run passed, and Genesis won't let the work item move on. Once the QA step is complete, new test runs are refused.
 
 Example `backlog.json`:
 

@@ -529,11 +529,14 @@ function qaResultsPath(repoRoot) {
 function runTests(repoRoot, options = {}) {
   const gs = genesisState();
   if (gs?.projectWorkflowEngaged(repoRoot)) {
-    const prep = gs.withGenesisStoreLock(repoRoot, () => prepareRunTests(repoRoot, options));
-    const executed = executeRunTestsCommand(repoRoot, options, prep);
-    return gs.withGenesisStoreLock(repoRoot, () =>
-      finalizeRunTests(repoRoot, options, prep, executed)
-    );
+    const workItemId = gs.activeWorkItemId(repoRoot);
+    return gs.withGovernedMutation(repoRoot, { kind: 'test', workItemId }, () => {
+      const prep = gs.withGenesisStoreLock(repoRoot, () => prepareRunTests(repoRoot, options));
+      const executed = executeRunTestsCommand(repoRoot, options, prep);
+      return gs.withGenesisStoreLock(repoRoot, () =>
+        finalizeRunTests(repoRoot, options, prep, executed)
+      );
+    });
   }
   return runTestsInner(repoRoot, options);
 }
@@ -578,6 +581,13 @@ function assertGovernedTestFinalizeAllowed(repoRoot, prep) {
       throw new Error('Persisted run config run id changed during test run; refused to write qa results');
     }
   }
+  if (
+    prep.qaExecution?.executionId &&
+    wi.qa_execution_id &&
+    wi.qa_execution_id !== prep.qaExecution.executionId
+  ) {
+    throw new Error('QA execution id no longer active; refused to write authoritative qa results');
+  }
 }
 
 function prepareRunTests(repoRoot, options = {}) {
@@ -598,6 +608,7 @@ function prepareRunTests(repoRoot, options = {}) {
   let logFile = path.join(path.dirname(resultsPath), `test_attempt_${attempt}.log`);
   let evidenceDirRel = null;
   if (governed && workItemId) {
+    gs.assertGovernedMutationAllowed(repoRoot, { kind: 'test', workItemId });
     const wi = gs.readWorkItem(repoRoot, workItemId);
     workItemRunId = wi.run_id ?? null;
     const persisted = gs.readRunConfigCacheBestEffort(repoRoot, workItemId);
@@ -682,12 +693,7 @@ function finalizeRunTests(repoRoot, options, prep, executed) {
       authoritative: false,
     };
     const evidenceResultsRel = path.join(prep.evidenceDirRel, 'test_results.json').replace(/\\/g, '/');
-    gfs.writeFileSync(
-      repoRoot,
-      evidenceResultsRel,
-      `${JSON.stringify(executionPayload, null, 2)}\n`,
-      'utf-8'
-    );
+    gs.writeJsonAtomic(repoRoot, path.join(repoRoot, evidenceResultsRel), executionPayload);
     if (!superseded) {
       const authoritative = {
         ...results,
@@ -696,12 +702,7 @@ function finalizeRunTests(repoRoot, options, prep, executed) {
         work_item_id: prep.workItemId,
         run_id: prep.qaExecution.runId,
       };
-      gfs.writeFileSync(
-        repoRoot,
-        prep.resultsRel,
-        `${JSON.stringify(authoritative, null, 2)}\n`,
-        'utf-8'
-      );
+      gs.writeJsonAtomic(repoRoot, path.join(repoRoot, prep.resultsRel), authoritative);
     }
     return {
       exitCode: executed.exitCode,

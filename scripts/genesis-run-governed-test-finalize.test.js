@@ -32,17 +32,41 @@ function seedLegacy(root) {
   );
 }
 
-function engage(root, wiId) {
-  seedLegacy(root);
-  genesis.initProjectStore(root, { project_id: 'proj_fin' });
-  genesis.migrateLegacyRunConfig(root, { work_item_id: wiId });
+const STEPS_BEFORE_QA = [
+  'capture',
+  'explore',
+  'design_decisions',
+  'create_plan',
+  'pre_implementation_checklist',
+  'code_review',
+];
+
+function resetActiveForQaRuns(root, wiId) {
+  const steps_completed = STEPS_BEFORE_QA.map((name) => ({
+    name,
+    completed_at: '2020-01-01T00:00:00.000Z',
+    artifacts: [],
+    artifact_content_hashes: {},
+    recoverability: 'local',
+  }));
   genesis.updateWorkItem(root, wiId, (d) => ({
     ...d,
     run_id: 'run-fin',
     status: 'active',
+    workflow_position: 'qa',
+    delivery_outcome: null,
+    qa_latest_generation: d.qa_latest_generation ?? 0,
+    steps_completed,
     revision: d.revision + 1,
   }));
   genesis.writeRunConfigDerivedCache(root, genesis.readWorkItem(root, wiId), null);
+}
+
+function engage(root, wiId) {
+  seedLegacy(root);
+  genesis.initProjectStore(root, { project_id: 'proj_fin' });
+  genesis.migrateLegacyRunConfig(root, { work_item_id: wiId });
+  resetActiveForQaRuns(root, wiId);
 }
 
 function prepLocked(root, options = { attempt: 1, testCommand: 'npm test' }) {
@@ -214,6 +238,8 @@ test('governed test finalize allows migrated legacy with no run_id after cache r
     );
     genesis.initProjectStore(root, { project_id: 'proj_mig_norun' });
     genesis.migrateLegacyRunConfig(root, { work_item_id: 'wi_q' });
+    genesis.setActiveWorkItem(root, 'wi_q');
+    resetActiveForQaRuns(root, 'wi_q');
     const cfg = genesis.scopedRunConfig(root, 'wi_q');
     fs.rmSync(cfg, { force: true });
     finalizeWithoutNpm(root);
@@ -284,17 +310,18 @@ test('older QA execution cannot supersede newer authoritative result (B finishes
     genesis.withGenesisStoreLock(root, () =>
       run.finalizeRunTests(root, {}, prepB, { exitCode: 1, output: 'fail b\n' })
     );
-    genesis.withGenesisStoreLock(root, () =>
-      run.finalizeRunTests(root, {}, prepA, { exitCode: 0, output: 'pass a\n' })
+    assert.throws(
+      () =>
+        genesis.withGenesisStoreLock(root, () =>
+          run.finalizeRunTests(root, {}, prepA, { exitCode: 0, output: 'pass a\n' })
+        ),
+      /execution id no longer active/i
     );
     const qaRel = genesis.artifactWritePath(root, 'qa');
     const authoritative = JSON.parse(fs.readFileSync(path.join(root, qaRel), 'utf-8'));
     assert.strictEqual(authoritative.final_passed, false);
     assert.strictEqual(authoritative.published_generation, prepB.qaExecution.generation);
-    const aEvidence = path.join(root, prepA.evidenceDirRel, 'test_results.json');
-    const aSaved = JSON.parse(fs.readFileSync(aEvidence, 'utf-8'));
-    assert.strictEqual(aSaved.superseded, true);
-    assert.strictEqual(aSaved.final_passed, true);
+    assert.ok(!fs.existsSync(path.join(root, prepA.evidenceDirRel, 'test_results.json')));
     assert.ok(fs.existsSync(path.join(root, prepB.evidenceDirRel, 'test_results.json')));
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
@@ -359,6 +386,199 @@ test('overlapping governed QA runs keep distinct evidence paths', () => {
     assert.strictEqual(saved.final_passed, true);
     assert.ok(fs.existsSync(path.join(root, prep1.evidenceDirRel)));
     assert.ok(fs.existsSync(path.join(root, prep2.evidenceDirRel, 'test_run.log')));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+function engageThroughCodeReview(root, wiId) {
+  engage(root, wiId);
+}
+
+test('R9 B1: after QA step complete, interrupted newer generation blocks postmortem and dependents', () => {
+  const root = mkdtemp();
+  try {
+    engageThroughCodeReview(root, 'wi_a');
+    genesis.createWorkItem(root, {
+      work_item_id: 'wi_b',
+      work_item_type: 'story',
+      depends_on: ['wi_a'],
+    });
+    const prep1 = prepLocked(root, { attempt: 1 });
+    genesis.withGenesisStoreLock(root, () =>
+      run.finalizeRunTests(root, {}, prep1, { exitCode: 0, output: 'gen1 pass\n' })
+    );
+    const qaRel = genesis.artifactWritePath(root, 'qa');
+    genesis.completeGovernedStep(root, {
+      stepName: 'qa',
+      gateArtifacts: [qaRel],
+      skipGateCheck: false,
+    });
+    genesis.withGenesisStoreLock(root, () =>
+      genesis.reserveGovernedQaExecution(root, 'wi_a')
+    );
+    const postRel = genesis.scopedArtifactRel('wi_a', '.ai/context/postmortem.md');
+    const closureRel = genesis.scopedArtifactRel('wi_a', '.ai/context/closure_EPH-A.md');
+    for (const rel of [postRel, closureRel]) {
+      const full = path.join(root, rel);
+      fs.mkdirSync(path.dirname(full), { recursive: true });
+      fs.writeFileSync(full, '# Notes\n\nEnough content for gate.\n', 'utf-8');
+    }
+    assert.throws(
+      () => genesis.validateGovernedStepGateContent(root, 'postmortem', [postRel, closureRel]),
+      /incomplete/i
+    );
+    assert.throws(
+      () => genesis.resolveDeliveryOutcome(null, root, 'wi_a'),
+      /complete QA evidence/i
+    );
+    assert.throws(
+      () => genesis.assertStoryDependenciesMet(root, 'wi_b'),
+      /Dependency not satisfied: wi_a/
+    );
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('R9 B2: stale QA finalize refused after rollback, remigrate, and newer failed run', () => {
+  const root = mkdtemp();
+  try {
+    engage(root, 'wi_mig');
+    const prepOld = prepLocked(root);
+    genesis.rollbackMigration(root, { force: true });
+    seedLegacy(root);
+    genesis.migrateLegacyRunConfig(root, { work_item_id: 'wi_mig' });
+    genesis.setActiveWorkItem(root, 'wi_mig');
+    const steps_completed = STEPS_BEFORE_QA.map((name) => ({
+      name,
+      completed_at: '2020-01-01T00:00:00.000Z',
+      artifacts: [],
+      artifact_content_hashes: {},
+      recoverability: 'local',
+    }));
+    genesis.updateWorkItem(root, 'wi_mig', (d) => ({
+      ...d,
+      status: 'active',
+      workflow_position: 'qa',
+      delivery_outcome: null,
+      steps_completed,
+      qa_latest_generation: 0,
+      qa_execution_id: null,
+      run_id: 'run-fin',
+      revision: d.revision + 1,
+    }));
+    genesis.writeRunConfigDerivedCache(root, genesis.readWorkItem(root, 'wi_mig'), null);
+    const prepNew = prepLocked(root, { attempt: 1 });
+    genesis.withGenesisStoreLock(root, () =>
+      run.finalizeRunTests(root, {}, prepNew, { exitCode: 1, output: 'new fail\n' })
+    );
+    assert.throws(
+      () =>
+        genesis.withGenesisStoreLock(root, () =>
+          run.finalizeRunTests(root, {}, prepOld, { exitCode: 0, output: 'stale pass\n' })
+        ),
+      /execution id no longer active/i
+    );
+    const effective = genesis.readEffectiveQaResults(root, 'wi_mig');
+    assert.strictEqual(effective.final_passed, false);
+    assert.strictEqual(effective.published_generation, prepNew.qaExecution.generation);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('R9 S3: postmortem refused while newest QA run is incomplete', () => {
+  const root = mkdtemp();
+  try {
+    engageThroughCodeReview(root, 'wi_s3');
+    const prep1 = prepLocked(root);
+    genesis.withGenesisStoreLock(root, () =>
+      run.finalizeRunTests(root, {}, prep1, { exitCode: 0, output: 'pass\n' })
+    );
+    prepLocked(root, { attempt: 2 });
+    const postRel = genesis.scopedArtifactRel('wi_s3', '.ai/context/postmortem.md');
+    const closureRel = genesis.scopedArtifactRel('wi_s3', '.ai/context/closure_EPH-S3.md');
+    for (const rel of [postRel, closureRel]) {
+      const full = path.join(root, rel);
+      fs.mkdirSync(path.dirname(full), { recursive: true });
+      fs.writeFileSync(full, '# Notes\n\nEnough content for gate.\n', 'utf-8');
+    }
+    assert.throws(
+      () =>
+        genesis.completeGovernedStep(root, {
+          stepName: 'postmortem',
+          gateArtifacts: [postRel, closureRel],
+          skipGateCheck: false,
+        }),
+      /incomplete/i
+    );
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('R9 S4: validate-gate qa invalid when newest run is unfinished', () => {
+  const root = mkdtemp();
+  try {
+    engageThroughCodeReview(root, 'wi_gate');
+    const prep1 = prepLocked(root);
+    genesis.withGenesisStoreLock(root, () =>
+      run.finalizeRunTests(root, {}, prep1, { exitCode: 0, output: 'pass\n' })
+    );
+    prepLocked(root, { attempt: 2 });
+    const gate = run.validateStepGate(root, 'qa', { requireOrder: false });
+    assert.strictEqual(gate.valid, false);
+    assert.ok(gate.missing.some((m) => /effective|complete|passing/i.test(m)));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('R9 S4: governed qa gate content rejects stale pass when newer run is unfinished', () => {
+  const root = mkdtemp();
+  try {
+    engageThroughCodeReview(root, 'wi_step_qa');
+    const prep1 = prepLocked(root);
+    genesis.withGenesisStoreLock(root, () =>
+      run.finalizeRunTests(root, {}, prep1, { exitCode: 0, output: 'pass\n' })
+    );
+    prepLocked(root, { attempt: 2 });
+    const qaRel = genesis.artifactWritePath(root, 'qa');
+    assert.throws(
+      () => genesis.validateGovernedStepGateContent(root, 'qa', [qaRel]),
+      /effective/i
+    );
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('R9 S5: new test run refused after QA step is complete', () => {
+  const root = mkdtemp();
+  try {
+    engageThroughCodeReview(root, 'wi_s5');
+    const prep1 = prepLocked(root);
+    genesis.withGenesisStoreLock(root, () =>
+      run.finalizeRunTests(root, {}, prep1, { exitCode: 0, output: 'pass\n' })
+    );
+    const qaRel = genesis.artifactWritePath(root, 'qa');
+    genesis.completeGovernedStep(root, {
+      stepName: 'qa',
+      gateArtifacts: [qaRel],
+      skipGateCheck: false,
+    });
+    assert.throws(
+      () => prepLocked(root, { attempt: 2 }),
+      /QA step is already complete/
+    );
+    assert.throws(
+      () =>
+        genesis.assertGovernedMutationAllowed(root, { kind: 'test', workItemId: 'wi_s5' }),
+      /refused/
+    );
+    const wi = genesis.readWorkItem(root, 'wi_s5');
+    assert.strictEqual(wi.qa_latest_generation, prep1.qaExecution.generation);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
