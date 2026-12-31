@@ -17,7 +17,7 @@ This checklist ensures all critical decisions, data mappings, and integration po
 
 ### 1. Design Decisions Document
 
-- [ ] Design decisions document exists: `.ai/context/design_decisions.md`
+- [ ] Design decisions document exists at `artifact-path design_decisions` (governed) or `.ai/context/design_decisions.md`
 - [ ] All open questions from planning are answered
 - [ ] Field update strategies are documented (replace/merge/append)
 - [ ] Integration points with existing code are identified
@@ -148,8 +148,8 @@ If using React state updates:
 
 ## Run mode
 
-On completion, write `.ai/context/pre_implementation_result.md` with pass/fail checklist and timestamp.
+On completion, write `node scripts/genesis-state.js artifact-path pre_implementation_checklist` (governed) or `.ai/context/pre_implementation_result.md` with pass/fail checklist and timestamp, then `step-complete pre_implementation_checklist` with that path.
 
 If `run_config.json` has `mode: "autonomous"`: auto-verify items from context files; run `step-complete pre_implementation_checklist`; **immediately** continue with `/execute_plan` logic in the same session.
 
-**Mid-run `--autonomous`:** If the user message includes `--autonomous`, run `npm run genesis:run -- init --autonomous`, then continue remaining steps per [genesis_run.md](genesis_run.md) Agent behavior §1.
+**Mid-run `--autonomous`:** When project governance is **not** engaged (`node scripts/genesis-state.js status` shows `governance_engaged: false`), run `npm run genesis:run -- init --autonomous` and continue per [genesis_run.md](genesis_run.md). When governance **is** engaged, never call `genesis-run init` directly; use `node scripts/genesis-state.js start-story <work_item_id> --mode autonomous` for stories, or `start-one-off <work_item_id> --mode autonomous` for `bug`, `design_investigation`, and `adhoc`. Use `clear-halt <work_item_id>` then the same start command to resume a halted run.

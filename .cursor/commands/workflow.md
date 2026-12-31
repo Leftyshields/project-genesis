@@ -241,7 +241,7 @@ For smaller changes or bug fixes:
 25. **Forgetting `step-complete`** - In `/genesis_run` flows, call `node scripts/genesis-run.js step-complete <step>` after each step in interactive mode; otherwise `validate-gate` and QA will fail on step order
 26. **Mode switch without reset** - `init --autonomous` upgrades interactive mid-run (keeps steps); delete `run_config.json` only for a fresh run or autonomous → interactive downgrade
 27. **Expecting autonomous without the flag** - `/genesis_run` alone is interactive; pass `--autonomous` (or set `GENESIS_AUTONOMOUS=true`) for end-to-end; the agent should ask which mode you want if the flag is omitted on `/genesis_run` entry
-28. **Mid-run takeover** - Append `--autonomous` to any step command (`/explore --autonomous`) after starting interactive; agent runs `init --autonomous` and completes remaining steps without pause
+28. **Mid-run takeover** - Legacy only: append `--autonomous` to a step command and run `init --autonomous`. When `governance_engaged` is true, use `start-story --mode autonomous` or `clear-halt` then resume; do not call bare `genesis-run init`
 29. **Stale completed `run_config.json`** - A finished run for a *previous* issue still has all nine steps marked complete. `init --autonomous` on a new capture upgrades mode but **preserves** those steps, so `step-complete explore` fails. After a closure doc exists, **delete** `.ai/context/run_config.json` before the next issue's `init`. Do not inherit AL01 (or any closed run) into a new Issue ID.
 30. **Loading the whole Decision-Context Map** - Follow the `ux-laws` skill. Classify first; read **only** the matching section. In autonomous mode apply the Default and log the tradeoff — do not pause, and do not paste all 15+3 laws.
 

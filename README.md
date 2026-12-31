@@ -118,6 +118,75 @@ Most workflow artifacts are written under `.ai/context/`. This helps a developer
 
 For real-world workflow examples and common mistakes, see [Workflow Course](docs/WORKFLOW_COURSE.md).
 
+## Project and story state (v1, local)
+
+Genesis can now track a whole project as a backlog of stories. You approve each story before it starts, and Genesis keeps each story's progress and files separate. This version runs locally for one creator. See [Genesis State v1](docs/GENESIS_STATE_V1.md) for a short reference, or the [design docs](https://github.com/Leftyshields/project-genesis/tree/main/docs/design) for the full plan.
+
+### Working now
+
+| Topic | Behavior |
+| --- | --- |
+| **Project lifecycle** | A project starts as `greenfield` and moves to `initial_development` when the first story starts. It becomes `operational` only when you run `baseline record --evidence <file>`. The file needs a markdown heading and at least 40 characters. |
+| **Planning** | `backlog set` saves your backlog and marks the project's planning position as `backlog_established`. |
+| **Epics, phases, stories** | Group stories with `--epic-id` and `--phase-id`. Both are labels. A story's progress through the nine steps is tracked separately in `workflow_position`. |
+| **Dependencies** | Add dependencies with `--depends-on`. A story is eligible only after each dependency is complete and passed QA. Lower `priority` numbers come first. |
+| **Approving and starting** | An eligible story doesn't start on its own. Run `approve-start`, then `start-story` in the same mode (`interactive` by default). If the story's capture ID, dependencies, or type change, approve it again. One story runs at a time. Approvals are local records and don't verify who gave them. |
+| **Resuming** | Run `start-story` again on the active story to resume it. If it's halted, run `clear-halt` first. Use `start-one-off` to resume bug, design_investigation, or adhoc items. |
+| **One-off work** | Use `start-one-off` for `bug`, `design_investigation`, and `adhoc` items; they do not require backlog approval. |
+| **Migrating** | Run `init-project`, then `migrate --work-item-id <new-id>` to import an existing run. `migrate rollback` undoes it, unless that work item has changed since (use `--force` to roll back anyway). |
+| **Existing workflow** | The original `genesis-run` workflow keeps working, even after `init-project`. Once you migrate or start a story, each story's files live under `.ai/context/genesis/runs/<work_item_id>/`. |
+| **Governed runtime** | The work item record is the source of truth. Genesis rebuilds `run_config.json` from it. |
+
+Example `backlog.json` (save as `backlog.json` in your repo root):
+
+```json
+{
+  "stories": [
+    { "work_item_id": "wi_login", "priority": 1 },
+    { "work_item_id": "wi_reports", "priority": 2 }
+  ]
+}
+```
+
+### Commands (from repo root)
+
+```bash
+node scripts/genesis-state.js init-project --project-id my_app
+node scripts/genesis-state.js work-item create --id wi_login --type story --capture-issue-id EPH-LOGIN
+node scripts/genesis-state.js work-item create --id wi_reports --type story --capture-issue-id EPH-REPORTS
+node scripts/genesis-state.js backlog set --file backlog.json
+node scripts/genesis-state.js eligible
+node scripts/genesis-state.js approve-start wi_login --mode interactive
+node scripts/genesis-state.js start-story wi_login --mode interactive
+node scripts/genesis-state.js status
+node scripts/genesis-state.js artifact-path capture
+```
+
+### Other commands
+
+```bash
+node scripts/genesis-state.js migrate --work-item-id wi_legacy
+node scripts/genesis-state.js migrate rollback [--force]
+node scripts/genesis-state.js baseline record --evidence docs/operational_baseline.md
+node scripts/genesis-state.js clear-halt wi_login
+node scripts/genesis-state.js start-one-off wi_bug --mode interactive
+```
+
+Slash commands follow the same governed vs legacy rules ([genesis_run.md](.cursor/commands/genesis_run.md)).
+
+When governance is engaged, `status` can also repair derived state. It rebuilds the scoped `run_config.json` from the work item and fills in missing `decisions.tsv` rows. If another command holds the store lock, `status` only reads and changes nothing. It exits with code 1 if it finds state it can't repair.
+
+### Planned (not in v1)
+
+| Topic | Status |
+| --- | --- |
+| Authenticated multi-creator approvals | Deferred (D14) |
+| Project Definition wizard | Deferred (D18) |
+| Reconcile automation | Deferred (D10) |
+| Distributed state coordination | Deferred |
+| Automated epic and story generation | Deferred |
+| Upstream Collective Reflect automation | Out of scope for this slice |
+
 ## The architecture: Genesis, Genome, and Organism
 
 The development workflow is one part of the project. Genesis also includes an experimental blueprint-driven runtime.
@@ -179,6 +248,8 @@ The goal is **intentional interaction design** alongside maintainable code: not 
 
 ## Working in an instantiated project
 
+The installer does not copy `.github/`, so your project does not inherit Genesis CI or have its workflows overwritten. After instantiate, add your own CI and enable GitHub secret scanning and push protection, or use a tool like GitGuardian.
+
 After creating your project:
 
 1. Copy [the architecture template](docs/ARCHITECTURE_TEMPLATE.md) to `docs/ARCHITECTURE.md` and document your actual entry points.
@@ -195,6 +266,12 @@ To diagnose a verification failure inside an instantiated project, run:
 ```bash
 sh scripts/verify-genesis.sh
 ```
+
+## Troubleshooting
+
+### Store lock errors (`.store.lock` / `.store.lock.reclaim`)
+
+If `genesis-state` or `genesis-run` reports that it cannot acquire the store lock and names `.genesis/project/.store.lock` or `.genesis/project/.store.lock.reclaim`, see [Store lock recovery](docs/GENESIS_STATE_V1.md#store-lock-recovery). In short: verify no genesis CLI process is running, delete `.store.lock.reclaim` if present, and remove `.store.lock` only when its recorded owner pid is dead on this host.
 
 ## Documentation
 

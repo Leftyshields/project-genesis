@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Genesis workflow orchestrator — mode flags, run state, and test execution.
+ * Genesis workflow orchestrator: mode flags, run state, and test execution.
  *
  * Mode resolution (high → low priority):
  *   1. CLI --interactive (wins if both --interactive and --autonomous are passed)
@@ -22,8 +22,8 @@
  *   node scripts/genesis-run.js test [--attempt N] [--remediation]
  */
 
-const fs = require('fs');
 const path = require('path');
+const gfs = require('../lib/genesis-fs.js');
 const { spawnSync } = require('child_process');
 const {
   appendDecisionRow,
@@ -31,6 +31,26 @@ const {
   logStepComplete,
   DECISIONS_REL,
 } = require('./decision-log.js');
+
+let _genesisState;
+function genesisState() {
+  if (!_genesisState) {
+    try {
+      _genesisState = require('../lib/genesis-state.js');
+    } catch {
+      _genesisState = null;
+    }
+  }
+  return _genesisState;
+}
+
+function runConfigFilePath(repoRoot) {
+  const gs = genesisState();
+  if (gs && gs.projectWorkflowEngaged(repoRoot)) {
+    return gs.resolveRunConfigPath(repoRoot);
+  }
+  return path.join(repoRoot, CONTEXT_DIR, RUN_CONFIG_FILE);
+}
 
 const CONTEXT_DIR = '.ai/context';
 const RUN_CONFIG_FILE = 'run_config.json';
@@ -49,7 +69,7 @@ const STEP_ORDER = [
   'postmortem',
 ];
 
-/** Required artifact paths (relative to repo root) per step. */
+/** Required artifact paths (relative to repo root) per step, legacy layout. */
 const STEP_ARTIFACTS = {
   capture: ['.ai/context/last_capture.md'],
   explore: ['.ai/context/last_explore.md'],
@@ -60,6 +80,16 @@ const STEP_ARTIFACTS = {
   qa: ['.ai/context/test_results.json'],
   postmortem: [], // issue-scoped; validated via --artifacts only
 };
+
+/** @param {string} repoRoot @param {string} stepName */
+function effectiveStepArtifacts(repoRoot, stepName) {
+  const gs = genesisState();
+  if (gs?.activeWorkItemId(repoRoot)) {
+    const scoped = gs.resolveScopedStepArtifacts(repoRoot, stepName);
+    if (scoped) return scoped;
+  }
+  return STEP_ARTIFACTS[stepName] || [];
+}
 
 /** @param {string[]} argv @param {NodeJS.ProcessEnv} env */
 function resolveMode(argv, env) {
@@ -80,12 +110,48 @@ function contextPath(repoRoot, ...parts) {
   return path.join(contextDir(repoRoot), ...parts);
 }
 
-/** @param {string} repoRoot */
-function readRunConfig(repoRoot) {
-  const filePath = contextPath(repoRoot, RUN_CONFIG_FILE);
-  if (!fs.existsSync(filePath)) return null;
+function pathRel(repoRoot, targetPath) {
+  const abs = path.isAbsolute(targetPath) ? targetPath : path.join(repoRoot, targetPath);
+  return path.relative(repoRoot, abs).replace(/\\/g, '/');
+}
+
+function withGovernedStoreLock(repoRoot, fn) {
+  const gs = genesisState();
+  if (gs?.projectWorkflowEngaged(repoRoot)) {
+    return gs.withGenesisStoreLock(repoRoot, fn);
+  }
+  return fn();
+}
+
+/** @param {string} repoRoot @param {{ readOnlyOnLockBusy?: boolean }} [options] */
+function readRunConfig(repoRoot, options = {}) {
+  const gs = genesisState();
+  if (gs?.projectWorkflowEngaged(repoRoot)) {
+    try {
+      const recovered = gs.recoverRunState(repoRoot);
+      if (recovered.config) {
+        return recovered.config;
+      }
+      const filePath = runConfigFilePath(repoRoot);
+      const rel = pathRel(repoRoot, filePath);
+      if (!gfs.existsSync(repoRoot, rel)) return null;
+      try {
+        return JSON.parse(gfs.readFileSync(repoRoot, rel, 'utf-8'));
+      } catch {
+        return gs.readRunConfigCacheBestEffort?.(repoRoot, gs.activeWorkItemId(repoRoot)) ?? null;
+      }
+    } catch (err) {
+      if (options.readOnlyOnLockBusy && err.code === 'GENESIS_STORE_LOCK_BUSY') {
+        return gs.readGovernedRunConfigWithoutRecovery(repoRoot);
+      }
+      throw err;
+    }
+  }
+  const filePath = runConfigFilePath(repoRoot);
+  const rel = pathRel(repoRoot, filePath);
+  if (!gfs.existsSync(repoRoot, rel)) return null;
   try {
-    return JSON.parse(fs.readFileSync(filePath, 'utf-8'));
+    return JSON.parse(gfs.readFileSync(repoRoot, rel, 'utf-8'));
   } catch (err) {
     throw new Error(`Invalid ${RUN_CONFIG_FILE}: ${err.message}`);
   }
@@ -93,19 +159,55 @@ function readRunConfig(repoRoot) {
 
 /** @param {string} repoRoot @param {object} config */
 function writeRunConfig(repoRoot, config) {
-  fs.mkdirSync(contextDir(repoRoot), { recursive: true });
-  fs.writeFileSync(
-    contextPath(repoRoot, RUN_CONFIG_FILE),
-    `${JSON.stringify(config, null, 2)}\n`,
-    'utf-8'
-  );
+  const filePath = runConfigFilePath(repoRoot);
+  const gs = genesisState();
+  if (gs) {
+    gs.writeJsonAtomic(repoRoot, filePath, config);
+    return;
+  }
+  const rel = pathRel(repoRoot, filePath);
+  gfs.mkdirSync(repoRoot, path.dirname(rel), { recursive: true });
+  gfs.writeFileSync(repoRoot, rel, `${JSON.stringify(config, null, 2)}\n`, 'utf-8');
+}
+
+/**
+ * Required standard artifacts must always be checked; custom paths are additive (R5).
+ * @param {string} stepName
+ * @param {string[]} customArtifacts
+ */
+function mergeGateArtifacts(stepName, customArtifacts, repoRoot = null) {
+  const required =
+    repoRoot != null ? effectiveStepArtifacts(repoRoot, stepName) : STEP_ARTIFACTS[stepName] || [];
+  if (!customArtifacts.length) return required;
+  const merged = [...required];
+  for (const p of customArtifacts) {
+    if (!merged.includes(p)) merged.push(p);
+  }
+  return merged;
+}
+
+/** @param {object | null} config */
+function runWorkflowComplete(config) {
+  if (!config || !config.steps.length) return false;
+  const last = config.steps[config.steps.length - 1];
+  return last.name === 'postmortem' && last.status === 'completed';
 }
 
 /** @param {string} repoRoot */
 function parseIssueIdFromCapture(repoRoot) {
-  const capturePath = contextPath(repoRoot, 'last_capture.md');
-  if (!fs.existsSync(capturePath)) return null;
-  const content = fs.readFileSync(capturePath, 'utf-8');
+  const captureArtifacts = effectiveStepArtifacts(repoRoot, 'capture');
+  const captureRel = captureArtifacts[0] || path.join(CONTEXT_DIR, 'last_capture.md');
+  return parseIssueIdFromCaptureAt(repoRoot, captureRel);
+}
+
+/** @param {string} repoRoot @param {string} captureRel */
+function parseIssueIdFromCaptureAt(repoRoot, captureRel) {
+  const capturePath = path.isAbsolute(captureRel)
+    ? captureRel
+    : path.join(repoRoot, captureRel);
+  const rel = pathRel(repoRoot, capturePath);
+  if (!gfs.existsSync(repoRoot, rel)) return null;
+  const content = gfs.readFileSync(repoRoot, rel, 'utf-8');
   const match = content.match(/^# Issue ID\s*\r?\n(.+)/m);
   return match ? match[1].trim() : null;
 }
@@ -115,7 +217,8 @@ function validateArtifactsExist(repoRoot, artifacts) {
   const missing = [];
   for (const artifact of artifacts) {
     const full = path.isAbsolute(artifact) ? artifact : path.join(repoRoot, artifact);
-    if (!fs.existsSync(full)) missing.push(artifact);
+    const rel = pathRel(repoRoot, full);
+    if (!gfs.existsSync(repoRoot, rel)) missing.push(artifact);
   }
   return missing;
 }
@@ -139,10 +242,29 @@ function validateStepGate(repoRoot, stepName, options = {}) {
     throw new Error(`Unknown step: ${stepName}`);
   }
 
+  const gs = genesisState();
   const config = readRunConfig(repoRoot);
-  const required = STEP_ARTIFACTS[stepName] || [];
-  const artifacts = options.artifacts?.length ? options.artifacts : required;
-  const missing = validateArtifactsExist(repoRoot, artifacts);
+  const artifacts = mergeGateArtifacts(stepName, options.artifacts || [], repoRoot);
+  const missing = [];
+  if (gs?.activeWorkItemId(repoRoot)) {
+    for (const artifact of artifacts) {
+      try {
+        gs.assertArtifactInActiveScope(repoRoot, artifact.replace(/\\/g, '/'));
+      } catch (err) {
+        missing.push(err.message);
+      }
+    }
+    if (missing.length === 0) {
+      try {
+        gs.validateGovernedStepGateContent(repoRoot, stepName, artifacts);
+      } catch (err) {
+        missing.push(err.message);
+      }
+    }
+  }
+  for (const item of validateArtifactsExist(repoRoot, artifacts)) {
+    if (!missing.includes(item)) missing.push(item);
+  }
 
   if (options.requireOrder !== false && config) {
     const next = expectedNextStep(config);
@@ -152,17 +274,22 @@ function validateStepGate(repoRoot, stepName, options = {}) {
   }
 
   if (stepName === 'capture') {
-    const issueId = parseIssueIdFromCapture(repoRoot);
+    const captureArtifacts = effectiveStepArtifacts(repoRoot, 'capture');
+    const captureRel = captureArtifacts[0] || path.join(CONTEXT_DIR, 'last_capture.md');
+    const issueId = parseIssueIdFromCaptureAt(repoRoot, captureRel);
     if (!issueId) {
-      missing.push('last_capture.md#Issue ID');
+      missing.push(`${captureRel}#Issue ID`);
     }
   }
 
-  if (stepName === 'create_plan' && !missing.includes('.ai/context/last_plan.md')) {
-    const planPath = contextPath(repoRoot, 'last_plan.md');
-    if (fs.existsSync(planPath)) {
+  const planArtifacts = effectiveStepArtifacts(repoRoot, 'create_plan');
+  const planRel = planArtifacts[0] || '.ai/context/last_plan.md';
+  if (stepName === 'create_plan' && !missing.includes(planRel)) {
+    const planPath = path.isAbsolute(planRel) ? planRel : path.join(repoRoot, planRel);
+    const planRelNorm = pathRel(repoRoot, planPath);
+    if (gfs.existsSync(repoRoot, planRelNorm)) {
       const captureId = parseIssueIdFromCapture(repoRoot);
-      const planContent = fs.readFileSync(planPath, 'utf-8');
+      const planContent = gfs.readFileSync(repoRoot, planRelNorm, 'utf-8');
       const planMatch = planContent.match(/^# Issue ID\s*\r?\n(.+)/m);
       const planId = planMatch ? planMatch[1].trim() : null;
       if (captureId && planId && captureId !== planId) {
@@ -179,8 +306,41 @@ function validateStepGate(repoRoot, stepName, options = {}) {
  * @param {{ mode?: string, reflect?: boolean, issueId?: string | null, runId?: string, force?: boolean }} options
  */
 function initRun(repoRoot, options = {}) {
+  const gs = genesisState();
+  if (gs) {
+    gs.assertMayInitRun(repoRoot, options);
+    if (gs.projectWorkflowEngaged(repoRoot)) {
+      try {
+        gs.recoverRunState(repoRoot);
+      } catch {
+        /* best effort */
+      }
+    }
+    if (options.preserveSteps === false) {
+      options.force = true;
+    }
+  }
+
   const mode = options.mode || 'interactive';
-  const existing = readRunConfig(repoRoot);
+  let existing;
+  try {
+    existing = readRunConfig(repoRoot);
+  } catch (err) {
+    if (gs && options.authorizedByStateCli) {
+      existing = null;
+    } else {
+      throw err;
+    }
+  }
+  if (gs && options.workItemId) {
+    try {
+      gs.recoverRunState(repoRoot);
+      existing = readRunConfig(repoRoot);
+    } catch {
+      existing = existing || null;
+    }
+  }
+  const preserveSteps = options.preserveSteps !== false;
 
   if (existing && existing.mode !== mode) {
     if (existing.mode === 'interactive' && mode === 'autonomous' && !existing.halted) {
@@ -212,6 +372,17 @@ function initRun(repoRoot, options = {}) {
     if (options.reflect === true) existing.reflect = true;
     const issueId =
       options.issueId !== undefined ? options.issueId : parseIssueIdFromCapture(repoRoot);
+    if (issueId != null && existing.issue_id != null && issueId !== existing.issue_id) {
+      if (existing.steps.length > 0 && !options.allowIssueChange) {
+        throw new Error(
+          `Issue ID changed from "${existing.issue_id}" to "${issueId}" with completed steps; ` +
+            'reset with force or delete run_config.json'
+        );
+      }
+      if (options.allowIssueChange) {
+        existing.steps = [];
+      }
+    }
     if (issueId != null) existing.issue_id = issueId;
     writeRunConfig(repoRoot, existing);
     return existing;
@@ -220,13 +391,23 @@ function initRun(repoRoot, options = {}) {
   const issueId =
     options.issueId !== undefined ? options.issueId : parseIssueIdFromCapture(repoRoot);
 
+  const workItemId = options.workItemId || gs?.activeWorkItemId(repoRoot) || existing?.work_item_id;
+
+  let runId = options.runId || existing?.run_id || null;
+  if (gs && workItemId) {
+    const wi = gs.readWorkItem(repoRoot, workItemId);
+    if (wi?.run_id) runId = runId || wi.run_id;
+  }
+  if (!runId) runId = `run-${Date.now()}`;
+
   const config = {
-    run_id: options.runId || `run-${Date.now()}`,
+    run_id: runId,
     issue_id: issueId,
+    work_item_id: workItemId || null,
     mode,
     reflect: options.reflect === true,
     started_at: existing?.started_at || new Date().toISOString(),
-    steps: existing?.steps || [],
+    steps: preserveSteps && existing?.steps ? existing.steps : [],
     halted: false,
     halt_step: null,
     halt_reason: null,
@@ -246,6 +427,28 @@ function initRun(repoRoot, options = {}) {
  * @param {{ skipGateCheck?: boolean }} options
  */
 function stepComplete(repoRoot, stepName, artifacts = [], options = {}) {
+  const gs = genesisState();
+  const gateArtifacts = mergeGateArtifacts(stepName, artifacts, repoRoot);
+
+  if (gs?.projectWorkflowEngaged(repoRoot) && gs.activeWorkItemId(repoRoot)) {
+    const result = gs.completeGovernedStep(repoRoot, {
+      stepName,
+      customArtifacts: artifacts,
+      mergeArtifacts: (step, arts) => mergeGateArtifacts(step, arts, repoRoot),
+      validateFileGate: (root, step, arts) =>
+        validateStepGate(root, step, { artifacts: arts, requireOrder: false }),
+      skipGateCheck: options.skipGateCheck,
+      logDecisionRow: () => {
+        const wi = gs.readWorkItem(repoRoot, gs.activeWorkItemId(repoRoot));
+        logStepComplete(repoRoot, stepName, gateArtifacts, {
+          work_item_id: wi?.work_item_id || 'none',
+          run_id: wi?.run_id || 'none',
+        });
+      },
+    });
+    return result.config;
+  }
+
   const config = readRunConfig(repoRoot);
   if (!config) {
     throw new Error('run_config.json missing; run `genesis-run.js init` first');
@@ -255,13 +458,16 @@ function stepComplete(repoRoot, stepName, artifacts = [], options = {}) {
   }
 
   const next = expectedNextStep(config);
+  if (next === null && runWorkflowComplete(config)) {
+    throw new Error(
+      'Run already completed postmortem; start a new run or use recovery explicitly'
+    );
+  }
   if (next && next !== stepName) {
     throw new Error(`Step order violation: expected "${next}", got "${stepName}"`);
   }
 
   if (!options.skipGateCheck) {
-    const gateArtifacts =
-      artifacts.length > 0 ? artifacts : STEP_ARTIFACTS[stepName] || [];
     const gate = validateStepGate(repoRoot, stepName, {
       artifacts: gateArtifacts,
       requireOrder: false,
@@ -271,22 +477,23 @@ function stepComplete(repoRoot, stepName, artifacts = [], options = {}) {
     }
   }
 
-  const recordedArtifacts = artifacts.length ? artifacts : STEP_ARTIFACTS[stepName] || [];
-
   config.steps.push({
     name: stepName,
     status: 'completed',
     completed_at: new Date().toISOString(),
-    artifacts: recordedArtifacts,
+    artifacts: gateArtifacts,
   });
-
   writeRunConfig(repoRoot, config);
-  logStepComplete(repoRoot, stepName, recordedArtifacts);
-  return config;
+  logStepComplete(repoRoot, stepName, gateArtifacts);
+  return readRunConfig(repoRoot) || config;
 }
 
 /** @param {string} repoRoot @param {string} step @param {string} reason */
 function haltRun(repoRoot, step, reason) {
+  const gs = genesisState();
+  if (gs?.projectWorkflowEngaged(repoRoot) && gs.activeWorkItemId(repoRoot)) {
+    return gs.haltRunGoverned(repoRoot, step, reason);
+  }
   const config = readRunConfig(repoRoot) || {
     run_id: null,
     issue_id: null,
@@ -303,20 +510,35 @@ function haltRun(repoRoot, step, reason) {
   return config;
 }
 
+/** @param {string} repoRoot */
+function qaResultsPath(repoRoot) {
+  const gs = genesisState();
+  if (gs?.activeWorkItemId(repoRoot)) {
+    const rel = gs.artifactWritePath(repoRoot, 'qa');
+    if (rel) return path.join(repoRoot, rel);
+  }
+  return contextPath(repoRoot, TEST_RESULTS_FILE);
+}
+
 /**
  * Run npm test without shell (testCommand must be exactly "npm test").
  * @param {string} repoRoot
  * @param {{ attempt?: number, remediationAttempted?: boolean, testCommand?: string }} options
  */
 function runTests(repoRoot, options = {}) {
+  return withGovernedStoreLock(repoRoot, () => runTestsInner(repoRoot, options));
+}
+
+function runTestsInner(repoRoot, options = {}) {
   const attempt = options.attempt || 1;
   const testCommand = options.testCommand || 'npm test';
   if (testCommand !== 'npm test') {
     throw new Error('Only "npm test" is supported for testCommand');
   }
 
-  const logFile = contextPath(repoRoot, `test_attempt_${attempt}.log`);
-  fs.mkdirSync(contextDir(repoRoot), { recursive: true });
+  const resultsPath = qaResultsPath(repoRoot);
+  const logFile = path.join(path.dirname(resultsPath), `test_attempt_${attempt}.log`);
+  gfs.mkdirSync(repoRoot, path.dirname(pathRel(repoRoot, logFile)), { recursive: true });
 
   const result = spawnSync('npm', ['test'], {
     cwd: repoRoot,
@@ -326,9 +548,8 @@ function runTests(repoRoot, options = {}) {
 
   const exitCode = result.status ?? 1;
   const output = `${result.stdout || ''}${result.stderr || ''}`;
-  fs.writeFileSync(logFile, output, 'utf-8');
+  gfs.writeFileSync(repoRoot, pathRel(repoRoot, logFile), output, 'utf-8');
 
-  const resultsPath = contextPath(repoRoot, TEST_RESULTS_FILE);
   /** @type {{ command: string, attempts: object[], remediation_attempted: boolean, final_passed: boolean }} */
   let results = {
     command: testCommand,
@@ -337,9 +558,10 @@ function runTests(repoRoot, options = {}) {
     final_passed: false,
   };
 
-  if (fs.existsSync(resultsPath)) {
+  const resultsRel = pathRel(repoRoot, resultsPath);
+  if (gfs.existsSync(repoRoot, resultsRel)) {
     try {
-      results = JSON.parse(fs.readFileSync(resultsPath, 'utf-8'));
+      results = JSON.parse(gfs.readFileSync(repoRoot, resultsRel, 'utf-8'));
     } catch {
       /* start fresh */
     }
@@ -357,14 +579,25 @@ function runTests(repoRoot, options = {}) {
     results.remediation_attempted = true;
   }
 
-  fs.writeFileSync(resultsPath, `${JSON.stringify(results, null, 2)}\n`, 'utf-8');
+  gfs.writeFileSync(repoRoot, resultsRel, `${JSON.stringify(results, null, 2)}\n`, 'utf-8');
 
   return { exitCode, passed: exitCode === 0, results };
 }
 
 /** @param {string} repoRoot */
 function getStatus(repoRoot) {
-  return readRunConfig(repoRoot);
+  try {
+    return { config: readRunConfig(repoRoot), lockBusy: false };
+  } catch (err) {
+    if (err.code === 'GENESIS_STORE_LOCK_BUSY') {
+      const gs = genesisState();
+      return {
+        config: gs.readGovernedRunConfigWithoutRecovery(repoRoot),
+        lockBusy: true,
+      };
+    }
+    throw err;
+  }
 }
 
 function printUsage() {
@@ -408,12 +641,17 @@ if (require.main === module) {
       const config = initRun(repoRoot, { mode, reflect: reflect ? true : undefined });
       console.log(JSON.stringify(config, null, 2));
     } else if (cmd === 'status') {
-      const config = getStatus(repoRoot);
+      const { config, lockBusy } = getStatus(repoRoot);
       if (!config) {
         console.error('No run_config.json found');
         process.exit(1);
       }
       console.log(JSON.stringify(config, null, 2));
+      if (lockBusy) {
+        console.error(
+          'status: another process holds the store lock, so nothing was repaired or written.'
+        );
+      }
     } else if (cmd === 'validate-gate') {
       const stepName = argv[1];
       if (!stepName) {
@@ -453,7 +691,9 @@ if (require.main === module) {
           'log-decision requires <phase> <decision> <why> <evidence> <result>'
         );
       }
-      appendDecisionRow(repoRoot, phase, decision, why, evidence, result);
+      withGovernedStoreLock(repoRoot, () => {
+        appendDecisionRow(repoRoot, phase, decision, why, evidence, result);
+      });
       console.log(JSON.stringify({ logged: true, file: DECISIONS_REL }, null, 2));
     } else if (cmd === 'test') {
       let attempt = 1;
@@ -488,6 +728,12 @@ module.exports = {
   parseIssueIdFromCapture,
   validateStepGate,
   validateArtifactsExist,
+  mergeGateArtifacts,
+  effectiveStepArtifacts,
+  runWorkflowComplete,
+  runConfigFilePath,
+  genesisState,
+  parseIssueIdFromCaptureAt,
   expectedNextStep,
   parseArtifactsArg,
   appendDecisionRow,

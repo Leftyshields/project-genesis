@@ -1,6 +1,12 @@
 # Workflow context (optional: remove to commit context files)
 .ai/context/
 
+# Genesis store locks and atomic write temps (never commit)
+.genesis/project/.store.lock
+.genesis/project/.store.lock.reclaim
+.genesis/project/work_items/.*.lock
+.genesis/project/**/.*.tmp
+
 # Test temp dir (molecule library tests)
 .tmp-molecules-test/
 

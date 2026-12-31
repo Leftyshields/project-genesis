@@ -3,7 +3,9 @@
 # Instantiate Project Genesis into a new project directory (copy-all-except).
 # E2E definition: after copy, "npm test" and "node scripts/run-path.js .genome/mission.md" must work.
 #
-# Excludes: .git .logs/ .ai/ .tmp-* node_modules docs/design/ (then creates empty .ai/context/)
+# Excludes: .git .logs/ .ai/ .tmp-* node_modules docs/design/ .genesis/project/ .github/ (then creates empty .ai/context/)
+# .github/ is not copied so a new project does not inherit Genesis CI or have its workflows overwritten.
+# After instantiate, add your own CI and enable GitHub secret scanning and push protection, or use a tool like GitGuardian.
 # (Do not add excludes that would break e2e; see above.)
 #
 # Usage: instantiate.sh <pg-source-dir> <target-dir> [--force] [--no-verify]
@@ -105,6 +107,8 @@ if command -v rsync >/dev/null 2>&1; then
     --exclude='.tmp-*' \
     --exclude='node_modules' \
     --exclude='/docs/design/' \
+    --exclude='/.genesis/project/' \
+    --exclude='/.github/' \
     "$SOURCE/" "$TARGET/"
 else
   # Fallback: copy top level, skipping docs/design (never copy then delete in target)
@@ -112,7 +116,17 @@ else
     for item in "$SOURCE"/*; do
       [ -e "$item" ] || continue
       name=$(basename "$item")
-      if [ "$name" = "docs" ]; then
+      if [ "$name" = ".genesis" ]; then
+        mkdir -p "$TARGET/.genesis"
+        for gitem in "$SOURCE/.genesis"/* "$SOURCE/.genesis"/.[!.]* "$SOURCE/.genesis"/..?*; do
+          [ -e "$gitem" ] || continue
+          gname=$(basename "$gitem")
+          [ "$gname" = "project" ] && continue
+          cp -r "$gitem" "$TARGET/.genesis/"
+        done
+      elif [ "$name" = ".github" ]; then
+        continue
+      elif [ "$name" = "docs" ]; then
         mkdir -p "$TARGET/docs"
         for docitem in "$SOURCE/docs"/*; do
           [ -e "$docitem" ] || continue
@@ -139,8 +153,18 @@ else
       [ "$name" = "." ] && continue
       [ "$name" = ".." ] && continue
       case "$name" in
-        .git|.logs|.ai) continue ;;
+        .git|.github|.logs|.ai) continue ;;
         .tmp-*) continue ;;
+        .genesis)
+          mkdir -p "$TARGET/.genesis"
+          for gitem in "$SOURCE/.genesis"/* "$SOURCE/.genesis"/.[!.]* "$SOURCE/.genesis"/..?*; do
+            [ -e "$gitem" ] || continue
+            gname=$(basename "$gitem")
+            [ "$gname" = "project" ] && continue
+            cp -r "$gitem" "$TARGET/.genesis/"
+          done
+          continue
+          ;;
       esac
       cp -r "$f" "$TARGET/"
     done
@@ -149,6 +173,10 @@ fi
 
 # Create empty .ai/context/ for workflow (e.g. /capture_issue)
 mkdir -p "$TARGET/.ai/context"
+
+if [ -d "$TARGET/.genesis" ] && [ -z "$(ls -A "$TARGET/.genesis" 2>/dev/null)" ]; then
+  rmdir "$TARGET/.genesis" 2>/dev/null || true
+fi
 
 echo "Copy complete: $TARGET"
 

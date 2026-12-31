@@ -149,12 +149,13 @@ If `run_config.json` has `mode: "autonomous"`:
 - If ux-laws engaged: include `### UX tradeoff:` blocks (skill format) — Default applied, rejected alternative named, `Mode: autonomous`. These blocks are also ingested into `decisions.tsv` at step complete.
 - Log other major choices with `log-decision` or trail rows as needed.
 - Skip the confirmation question **and** any Socratic UX question.
-- Run `npm run genesis:run -- step-complete design_decisions --artifacts .ai/context/design_decisions.md`.
+- Persist design decisions to `node scripts/genesis-state.js artifact-path design_decisions` when governed, else `.ai/context/design_decisions.md`.
+- Run `npm run genesis:run -- step-complete design_decisions --artifacts $(node scripts/genesis-state.js artifact-path design_decisions)` (or the legacy path when not governed).
 - **Immediately** continue with `/create_plan` logic in the same session.
 
 If interactive: ask "Are these the correct design boundaries for v1?" and wait for confirmation.
 
-**Mid-run `--autonomous`:** If the user message includes `--autonomous`, run `npm run genesis:run -- init --autonomous`, then continue remaining steps per [genesis_run.md](genesis_run.md) Agent behavior §1.
+**Mid-run `--autonomous`:** When project governance is **not** engaged (`node scripts/genesis-state.js status` shows `governance_engaged: false`), run `npm run genesis:run -- init --autonomous` and continue per [genesis_run.md](genesis_run.md). When governance **is** engaged, never call `genesis-run init` directly; use `node scripts/genesis-state.js start-story <work_item_id> --mode autonomous` for stories, or `start-one-off <work_item_id> --mode autonomous` for `bug`, `design_investigation`, and `adhoc`. Use `clear-halt <work_item_id>` then the same start command to resume a halted run.
 
 ---
 

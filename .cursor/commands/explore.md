@@ -30,7 +30,7 @@ Rules:
 - You MUST persist a snapshot at the end of THIS response, even if questions remain unanswered
 
 **Output Persistence (MANDATORY):**
-After completing the exploration snapshot (including open questions), you MUST persist the findings to `.ai/context/last_explore.md` using this exact structure:
+After completing the exploration snapshot (including open questions), you MUST persist the findings to the explore artifact path (`node scripts/genesis-state.js artifact-path explore` when governed, else `.ai/context/last_explore.md`) using this exact structure:
 
 ```markdown
 # Restated Problem
@@ -75,7 +75,7 @@ After completing the exploration snapshot (including open questions), you MUST p
 [ISO 8601 timestamp]
 
 After writing the file, confirm in chat exactly:
-WROTE .ai/context/last_explore.md
+WROTE <explore artifact path from artifact-path explore>
 
 Then end with:
 Once these questions are answered, we can create a plan.
@@ -87,13 +87,13 @@ Once these questions are answered, we can create a plan.
 Read `.ai/context/run_config.json` before the closing message.
 
 If `mode` is `autonomous`:
-- Persist the snapshot; run `npm run genesis:run -- step-complete explore --artifacts .ai/context/last_explore.md`.
+- Persist the snapshot; run `npm run genesis:run -- step-complete explore --artifacts $(node scripts/genesis-state.js artifact-path explore)`.
 - **Immediately** continue with `/design_decisions` logic in the same session.
 - Do **not** end with "Once these questions are answered, we can create a plan."
 
 If interactive or no run config: end with "Once these questions are answered, we can create a plan."
 
-**Mid-run `--autonomous`:** If the user message includes `--autonomous`, run `npm run genesis:run -- init --autonomous`, then continue remaining steps per [genesis_run.md](genesis_run.md) Agent behavior §1.
+**Mid-run `--autonomous`:** When project governance is **not** engaged (`node scripts/genesis-state.js status` shows `governance_engaged: false`), run `npm run genesis:run -- init --autonomous` and continue per [genesis_run.md](genesis_run.md). When governance **is** engaged, never call `genesis-run init` directly; use `node scripts/genesis-state.js start-story <work_item_id> --mode autonomous` for stories, or `start-one-off <work_item_id> --mode autonomous` for `bug`, `design_investigation`, and `adhoc`. Use `clear-halt <work_item_id>` then the same start command to resume a halted run.
 
 ---
 

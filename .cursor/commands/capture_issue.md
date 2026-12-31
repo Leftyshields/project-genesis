@@ -19,15 +19,14 @@ You MUST NOT:
 
 You MAY:
 
-* Write **exactly one file**:
-  `.ai/context/last_capture.md`
-* Create the directory `.ai/context/` **only if it does not exist**
+* Write **exactly one file** at the capture artifact path:
+  * If governed workflow is active, run `node scripts/genesis-state.js artifact-path capture` and write that path.
+  * Otherwise `.ai/context/last_capture.md`
+* Create parent directories for that path only if they do not exist
 
 **HARD GUARDRAIL**
 
-The ONLY file you are allowed to change is:
-
-* `.ai/context/last_capture.md`
+The ONLY file you are allowed to change is the capture artifact path above (one file).
 
 If any other file would be changed, **STOP** and instead output the markdown in chat only.
 
@@ -73,7 +72,7 @@ Produce a concise issue containing:
 
 ## FILE FORMAT
 
-Write the issue to `.ai/context/last_capture.md` using **exactly** this structure:
+Resolve the capture file path first: `node scripts/genesis-state.js artifact-path capture` (when governed) or `.ai/context/last_capture.md` (legacy). Write the issue to that path using **exactly** this structure:
 
 ```markdown
 # Issue ID
@@ -114,7 +113,7 @@ Write the issue to `.ai/context/last_capture.md` using **exactly** this structur
 After writing the file, respond in chat **exactly**:
 
 ```
-WROTE .ai/context/last_capture.md
+WROTE <capture artifact path from artifact-path capture>
 ```
 
 ### Interactive (default)
@@ -132,7 +131,7 @@ Do **not** run `/explore` until the user confirms.
 - **Skip** the "ready to log?" question entirely.
 - Run:
   ```bash
-  npm run genesis:run -- step-complete capture --artifacts .ai/context/last_capture.md
+  npm run genesis:run -- step-complete capture --artifacts $(node scripts/genesis-state.js artifact-path capture)
   ```
 - **Immediately** continue with step 2 (`/explore` logic) in the **same session** — do not wait for user input.
 
@@ -159,4 +158,4 @@ If `mode` is `autonomous`:
 
 If `run_config.json` is missing, this command runs **standalone interactive** intake only.
 
-**Mid-run `--autonomous`:** If the user message includes `--autonomous`, run `npm run genesis:run -- init --autonomous`, then continue remaining steps per [genesis_run.md](genesis_run.md) Agent behavior §1.
+**Mid-run `--autonomous`:** When project governance is **not** engaged (`node scripts/genesis-state.js status` shows `governance_engaged: false`), run `npm run genesis:run -- init --autonomous` and continue per [genesis_run.md](genesis_run.md). When governance **is** engaged, never call `genesis-run init` directly; use `node scripts/genesis-state.js start-story <work_item_id> --mode autonomous` for stories, or `start-one-off <work_item_id> --mode autonomous` for `bug`, `design_investigation`, and `adhoc`. Use `clear-halt <work_item_id>` then the same start command to resume a halted run.

@@ -15,8 +15,7 @@ You are now executing the approved plan.
 **Context Integration:**
 First, check for and read context files:
 - Read the plan file
-- `.ai/context/design_decisions.md` (if exists) - use for design guidance
-- `.ai/context/last_explore.md` (if exists) - use for validation and scope boundaries
+- Design decisions and explore artifacts: use `artifact-path` when `governance_engaged`, else `.ai/context/design_decisions.md` and `.ai/context/last_explore.md`
 
 At the start of execution:
 - Restate "What we're building" in 3 bullets (derive from plan TLDR or `last_explore.md` Success Criteria)
@@ -93,7 +92,7 @@ If `.ai/context/run_config.json` has `mode: "autonomous"`:
 
 If interactive: wait for confirmation before `/code_review`. Do not prompt for build at this step.
 
-**Mid-run `--autonomous`:** If the user message includes `--autonomous`, run `npm run genesis:run -- init --autonomous`, then continue remaining steps per [genesis_run.md](genesis_run.md) Agent behavior §1.
+**Mid-run `--autonomous`:** When project governance is **not** engaged (`node scripts/genesis-state.js status` shows `governance_engaged: false`), run `npm run genesis:run -- init --autonomous` and continue per [genesis_run.md](genesis_run.md). When governance **is** engaged, never call `genesis-run init` directly; use `node scripts/genesis-state.js start-story <work_item_id> --mode autonomous` for stories, or `start-one-off <work_item_id> --mode autonomous` for `bug`, `design_investigation`, and `adhoc`. Use `clear-halt <work_item_id>` then the same start command to resume a halted run.
 
 ---
 

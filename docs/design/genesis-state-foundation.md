@@ -299,7 +299,7 @@ _Example only._
 | Clear | Fix artifact or reason; no approval contract | Approved reconciliation outcome |
 | Resume | Continue from same workflow position | **Resume** at recorded position, or **revisit** earlier checkpoint with downstream invalidation |
 
-**Reconciliation record (durable; accepted in D10):** conflict summary, affected work items, required approvals, approved resolution, recovery mode (`resume` | `revisit`), `earliest_affected_step`, invalidated step ids, artifact revisions superseded. Work items reference `active_reconciliation_id` while blocked. Reconcile **restores alignment**, not merely clearing a flag.
+**Reconciliation record (durable; accepted in D10, fields proposed):** conflict summary, affected work items, required approvals, approved resolution, recovery mode (`resume` | `revisit`), `earliest_affected_step`, invalidated step ids, artifact revisions superseded. Work items reference `active_reconciliation_id` while blocked. Reconcile **restores alignment**, not merely clearing a flag.
 
 **Revisit / rollback:** If Reconcile changes architecture during Execute, Design and Plan completions may be invalid. Genesis must find the **earliest affected checkpoint**, invalidate downstream completion evidence for that work item, and return workflow position there. It must not resume Execute on an obsolete plan.
 
@@ -440,6 +440,8 @@ stateDiagram-v2
 ---
 
 ## v1 implementation settlement (proposal)
+
+Implemented choices and acceptance mapping: `genesis-state-foundation-v1-choices.md`.
 
 Items to settle for v1 implementation (proposal):
 

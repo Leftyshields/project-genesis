@@ -1,0 +1,62 @@
+# Genesis State v1 (instantiated projects)
+
+Genesis can now track a whole project as a backlog of stories. You approve each story before it starts, and Genesis keeps each story's progress and files separate. This version runs locally for one creator. See the [design docs](https://github.com/Leftyshields/project-genesis/tree/main/docs/design) ([genesis-state-foundation.md](https://github.com/Leftyshields/project-genesis/blob/main/docs/design/genesis-state-foundation.md), [multiplayer-intake.md](https://github.com/Leftyshields/project-genesis/blob/main/docs/design/multiplayer-intake.md); `docs/design/` is not copied on instantiate).
+
+## Working now (local single creator)
+
+- Project store under `.genesis/project/` (`project.json`, `backlog.json`, `work_items/`, `approvals/`)
+- Scoped runs under `.ai/context/genesis/runs/<work_item_id>/` when governance is engaged
+- Legacy single-run workflow under `.ai/context/run_config.json` until you migrate or `start-story`
+- CLI: `node scripts/genesis-state.js` (run with no args for usage)
+- Nine-step pipeline unchanged; for governed runs use `artifact-path <step>` for every step except `execute_plan` and `postmortem` (postmortem returns two scoped paths as JSON)
+
+## Quick commands
+
+```bash
+node scripts/genesis-state.js init-project --project-id <id>
+node scripts/genesis-state.js work-item create --id <wi> --type story --capture-issue-id <ISSUE>
+node scripts/genesis-state.js backlog set --file backlog.json
+node scripts/genesis-state.js eligible
+node scripts/genesis-state.js approve-start <wi> [--mode interactive|autonomous]
+node scripts/genesis-state.js start-story <wi> [--mode interactive|autonomous]
+node scripts/genesis-state.js start-one-off <wi> [--mode interactive|autonomous]
+node scripts/genesis-state.js status
+node scripts/genesis-state.js migrate --work-item-id <wi>
+node scripts/genesis-state.js migrate rollback [--force]
+node scripts/genesis-state.js clear-halt <wi>
+node scripts/genesis-state.js baseline record --evidence <file>
+```
+
+When governance is engaged, `status` can also repair derived state. It rebuilds the scoped `run_config.json` from the work item and fills in missing `decisions.tsv` rows. If another command holds the store lock, `status` only reads and changes nothing (stderr: `status: another process holds the store lock, so nothing was repaired or written.`). It exits with code 1 if it finds state it cannot repair.
+
+## Store lock recovery
+
+Genesis uses `.genesis/project/.store.lock` (exclusive store lock) and, briefly during dead-pid reclaim, `.genesis/project/.store.lock.reclaim`. Both are gitignored and must not be committed.
+
+If commands fail with a store lock error naming those files:
+
+1. Confirm no `genesis-state` or `genesis-run` process is still running, for example with `ps` and your process list.
+2. Delete `.genesis/project/.store.lock.reclaim` if it exists.
+3. If `.genesis/project/.store.lock` exists, read the pid on the first line. Only delete that lock file when that pid is not running on this machine (a dead pid).
+
+Do not delete lock files while another genesis command is active.
+
+Example `backlog.json`:
+
+```json
+{
+  "stories": [
+    { "work_item_id": "wi_login", "priority": 1 },
+    { "work_item_id": "wi_reports", "priority": 2 }
+  ]
+}
+```
+
+`phase_id` on a work item is an optional planning label. `workflow_position` tracks capture through postmortem separately.
+
+## Planned later
+
+- Authenticated multi-creator approvals (D14)
+- Full Project Definition wizard (D18)
+- Reconcile automation (D10 contract)
+- Collective Reflect automation
