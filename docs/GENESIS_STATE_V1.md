@@ -29,6 +29,18 @@ node scripts/genesis-state.js baseline record --evidence <file>
 
 When governance is engaged, `status` can also repair derived state. It rebuilds the scoped `run_config.json` from the work item and fills in missing `decisions.tsv` rows. If another command holds the store lock, `status` only reads and changes nothing (stderr: `status: another process holds the store lock, so nothing was repaired or written.`). It exits with code 1 if it finds state it cannot repair.
 
+## Store lock recovery
+
+Genesis uses `.genesis/project/.store.lock` (exclusive store lock) and, briefly during dead-pid reclaim, `.genesis/project/.store.lock.reclaim`. Both are gitignored and must not be committed.
+
+If commands fail with a store lock error naming those files:
+
+1. Confirm no `genesis-state` or `genesis-run` process is still running, for example with `ps` and your process list.
+2. Delete `.genesis/project/.store.lock.reclaim` if it exists.
+3. If `.genesis/project/.store.lock` exists, read the pid on the first line. Only delete that lock file when that pid is not running on this machine (a dead pid).
+
+Do not delete lock files while another genesis command is active.
+
 Example `backlog.json`:
 
 ```json

@@ -248,7 +248,7 @@ The goal is **intentional interaction design** alongside maintainable code: not 
 
 ## Working in an instantiated project
 
-The installer does not copy `.github/`, so your project does not inherit Genesis CI or have its workflows overwritten. After instantiate, add your own CI and enable secret scanning with push protection or GitGuardian.
+The installer does not copy `.github/`, so your project does not inherit Genesis CI or have its workflows overwritten. After instantiate, add your own CI and enable GitHub secret scanning and push protection, or use a tool like GitGuardian.
 
 After creating your project:
 
@@ -266,6 +266,12 @@ To diagnose a verification failure inside an instantiated project, run:
 ```bash
 sh scripts/verify-genesis.sh
 ```
+
+## Troubleshooting
+
+### Store lock errors (`.store.lock` / `.store.lock.reclaim`)
+
+If `genesis-state` or `genesis-run` reports that it cannot acquire the store lock and names `.genesis/project/.store.lock` or `.genesis/project/.store.lock.reclaim`, see [Store lock recovery](docs/GENESIS_STATE_V1.md#store-lock-recovery). In short: verify no genesis CLI process is running, delete `.store.lock.reclaim` if present, and remove `.store.lock` only when its recorded owner pid is dead on this host.
 
 ## Documentation
 

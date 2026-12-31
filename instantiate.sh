@@ -5,7 +5,7 @@
 #
 # Excludes: .git .logs/ .ai/ .tmp-* node_modules docs/design/ .genesis/project/ .github/ (then creates empty .ai/context/)
 # .github/ is not copied so a new project does not inherit Genesis CI or have its workflows overwritten.
-# After instantiate, add your own CI and enable secret scanning with push protection or GitGuardian.
+# After instantiate, add your own CI and enable GitHub secret scanning and push protection, or use a tool like GitGuardian.
 # (Do not add excludes that would break e2e; see above.)
 #
 # Usage: instantiate.sh <pg-source-dir> <target-dir> [--force] [--no-verify]
