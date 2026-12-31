@@ -589,6 +589,9 @@ const QA_ALREADY_RECORDED_MSG =
 const QA_INTERRUPTED_FINALIZE_MSG =
   "This QA test run didn't finish recording its result. Start a new test run.";
 
+const QA_SUPERSEDED_ALREADY_RECORDED_MSG =
+  "This QA test run's result was already recorded, and a newer run has since replaced it; nothing to finalize.";
+
 /**
  * @param {string} repoRoot
  * @param {object} prep
@@ -602,6 +605,12 @@ function assertQaExecutionEvidenceNotFinalized(repoRoot, prep) {
     .replace(/\\/g, '/');
   const logExists = gfs.existsSync(repoRoot, logRel);
   const resultsExists = gfs.existsSync(repoRoot, evidenceResultsRel);
+  const wi =
+    gs && prep.workItemId ? gs.readWorkItem(repoRoot, prep.workItemId) : null;
+  const isCurrentReservation =
+    wi &&
+    prep.qaExecution &&
+    gs.qaExecutionMatchesWorkItemReservation(wi, prep.qaExecution);
   const auth =
     gs && prep.workItemId ? gs.readQaResultsJson(repoRoot, prep.workItemId) : null;
   const authPublishedForThisRun =
@@ -610,22 +619,35 @@ function assertQaExecutionEvidenceNotFinalized(repoRoot, prep) {
     auth.execution_id === prep.qaExecution.executionId &&
     Number(auth.published_generation) === prep.qaExecution.generation;
 
+  if (authPublishedForThisRun) {
+    throw new Error(QA_ALREADY_RECORDED_MSG);
+  }
+
+  if (!isCurrentReservation) {
+    const hadEvidence = logExists || resultsExists;
+    if (!hadEvidence) {
+      return;
+    }
+    const fullEvidence = logExists && resultsExists;
+    const newerAuthoritativePublished =
+      auth &&
+      prep.qaExecution &&
+      auth.execution_id &&
+      auth.execution_id !== prep.qaExecution.executionId;
+    if (fullEvidence && newerAuthoritativePublished) {
+      throw new Error(QA_SUPERSEDED_ALREADY_RECORDED_MSG);
+    }
+    throw new Error(QA_RUN_NO_LONGER_CURRENT_MSG);
+  }
+
   if (logExists && !resultsExists) {
     throw new Error(QA_INTERRUPTED_FINALIZE_MSG);
   }
-  if (resultsExists && authPublishedForThisRun) {
-    throw new Error(QA_ALREADY_RECORDED_MSG);
-  }
   if (logExists && resultsExists) {
-    throw new Error(
-      authPublishedForThisRun ? QA_ALREADY_RECORDED_MSG : QA_INTERRUPTED_FINALIZE_MSG
-    );
+    throw new Error(QA_INTERRUPTED_FINALIZE_MSG);
   }
   if (resultsExists) {
-    throw new Error(authPublishedForThisRun ? QA_ALREADY_RECORDED_MSG : QA_INTERRUPTED_FINALIZE_MSG);
-  }
-  if (authPublishedForThisRun) {
-    throw new Error(QA_ALREADY_RECORDED_MSG);
+    throw new Error(QA_INTERRUPTED_FINALIZE_MSG);
   }
 }
 
@@ -1012,6 +1034,7 @@ module.exports = {
   QA_RUN_NO_LONGER_CURRENT_MSG,
   QA_ALREADY_RECORDED_MSG,
   QA_INTERRUPTED_FINALIZE_MSG,
+  QA_SUPERSEDED_ALREADY_RECORDED_MSG,
   getStatus,
   readRunConfig,
   writeRunConfig,

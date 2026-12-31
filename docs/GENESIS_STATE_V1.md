@@ -8,7 +8,7 @@ Genesis can now track a whole project as a backlog of stories. You approve each 
 - Scoped runs under `.ai/context/genesis/runs/<work_item_id>/` when governance is engaged
 - Legacy single-run workflow under `.ai/context/run_config.json` until you migrate or `start-story`
 - CLI: `node scripts/genesis-state.js` (run with no args for usage)
-- Nine-step pipeline unchanged; for governed runs use `artifact-path <step>` for every step except `execute_plan` and `postmortem` (postmortem returns two scoped paths as JSON)
+- Nine-step pipeline unchanged; when workflow governance is engaged use `artifact-path <step>` for every step except `execute_plan` and `postmortem` (postmortem returns two scoped paths as JSON)
 
 ## Quick commands
 
@@ -47,9 +47,9 @@ While the lock is busy, read-only inspection (`status`, `eligible`, and `artifac
 
 Do not delete the lock while a Genesis command that changes state is still running.
 
-## Governed QA test runs
+## QA test runs with run IDs
 
-Each `genesis-run test` run gets its own ID and a run number when it starts. Its log and results are saved in their own folder, `.ai/context/genesis/runs/<work_item_id>/artifacts/qa_exec_<execution_id>/`, so runs never overwrite each other. You can start more than one run while QA is still in progress. Only the newest run's result counts. An older run keeps its evidence but can't replace a newer result. If the newest run never finishes, QA stays incomplete, even if an older run passed, and Genesis won't let the work item move on. Once the QA step is complete, new test runs are refused. QA results saved before this change have no run number or ID. They still count the way they always did until the work item's first new `genesis-run test` run starts. After a governed run has started, an older result from before this change no longer counts, even after a rollback, so run a new test.
+Each `genesis-run test` run gets its own ID and a run number when it starts. Its log and results are saved in their own folder, `.ai/context/genesis/runs/<work_item_id>/artifacts/qa_exec_<execution_id>/`, so runs never overwrite each other. You can start more than one run while QA is still in progress. Only the newest run's result counts. An older run keeps its evidence but can't replace a newer result. If the newest run never finishes, QA stays incomplete, even if an older run passed, and Genesis won't let the work item move on. Once the QA step is complete, new test runs are refused. QA results saved before this change have no run number or ID. They still count the way they always did until the work item's first new `genesis-run test` run starts. Once that first new run starts, the older result stops counting, even after a rollback, so run a new test if you need a passing result. The first new test run in the repository records that in project history, so older untagged results stop counting for every work item.
 
 Example `backlog.json`:
 

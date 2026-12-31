@@ -1273,3 +1273,126 @@ test('R13: partial per-execution finalize before publish uses interrupted messag
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('R14: history write failure before work item leaves no reservation', () => {
+  const root = mkdtemp();
+  try {
+    writeLegacyUngovernedQaPass(root);
+    remigrateWorkItem(root, 'wi_ord');
+    genesis.__setQaHistoryTestHooksForTests({ failOnWrite: 'history write failed' });
+    assert.throws(
+      () => prepLocked(root),
+      /history write failed/
+    );
+    genesis.__setQaHistoryTestHooksForTests(null);
+    const wi = genesis.readWorkItem(root, 'wi_ord');
+    assert.strictEqual(wi.qa_execution_id, undefined);
+    assert.strictEqual(wi.qa_latest_generation, 0);
+  } finally {
+    genesis.__setQaHistoryTestHooksForTests(null);
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('R14: history recorded before work item survives rollback and blocks legacy pass', () => {
+  const root = mkdtemp();
+  try {
+    writeLegacyUngovernedQaPass(root);
+    remigrateWorkItem(root, 'wi_hist');
+    genesis.__setQaHistoryTestHooksForTests({
+      failAfterHistoryWriteBeforeWorkItem: 'crash before work item',
+    });
+    assert.throws(() => prepLocked(root), /crash before work item/);
+    genesis.__setQaHistoryTestHooksForTests(null);
+    assert.ok(fs.existsSync(path.join(root, '.ai/context/genesis/governed-qa-history.json')));
+    const wi = genesis.readWorkItem(root, 'wi_hist');
+    assert.strictEqual(wi.qa_execution_id, undefined);
+    genesis.rollbackMigration(root, { force: true });
+    remigrateWorkItem(root, 'wi_hist');
+    const effective = genesis.readEffectiveQaResults(root, 'wi_hist');
+    assert.strictEqual(effective.qa_incomplete, true);
+  } finally {
+    genesis.__setQaHistoryTestHooksForTests(null);
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('R14: corrupt QA history file blocks untagged legacy pass', () => {
+  const root = mkdtemp();
+  try {
+    writeLegacyUngovernedQaPass(root);
+    remigrateWorkItem(root, 'wi_cor');
+    const histPath = path.join(root, '.ai/context/genesis/governed-qa-history.json');
+    fs.mkdirSync(path.dirname(histPath), { recursive: true });
+    fs.writeFileSync(histPath, '{}\n', 'utf-8');
+    const effective = genesis.readEffectiveQaResults(root, 'wi_cor');
+    assert.strictEqual(effective.qa_incomplete, true);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('R14: missing history blocks legacy when qa_exec artifact dir survives', () => {
+  const root = mkdtemp();
+  try {
+    writeLegacyUngovernedQaPass(root);
+    remigrateWorkItem(root, 'wi_exec');
+    const execDir = path.join(
+      root,
+      '.ai/context/genesis/runs/wi_exec/artifacts/qa_exec_survivor'
+    );
+    fs.mkdirSync(execDir, { recursive: true });
+    fs.writeFileSync(path.join(execDir, 'test_run.log'), 'orphan\n', 'utf-8');
+    const effective = genesis.readEffectiveQaResults(root, 'wi_exec');
+    assert.strictEqual(effective.qa_incomplete, true);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('R14: reserve preserves corrupt history aside and writes valid history', () => {
+  const root = mkdtemp();
+  try {
+    engage(root, 'wi_pcor');
+    const corruptPath = path.join(root, '.ai/context/genesis/governed-qa-history.json');
+    fs.mkdirSync(path.dirname(corruptPath), { recursive: true });
+    fs.writeFileSync(corruptPath, 'not json\n', 'utf-8');
+    prepLocked(root);
+    const genesisDir = path.join(root, '.ai/context/genesis');
+    const aside = fs.readdirSync(genesisDir).filter((n) => n.startsWith('governed-qa-history.corrupt-'));
+    assert.strictEqual(aside.length, 1);
+    assert.match(fs.readFileSync(path.join(genesisDir, aside[0]), 'utf-8'), /not json/);
+    const valid = JSON.parse(fs.readFileSync(corruptPath, 'utf-8'));
+    assert.strictEqual(valid.governed_qa_started, true);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('R14: superseded finalize uses replaced message when newer run published', () => {
+  const root = mkdtemp();
+  try {
+    engage(root, 'wi_sup');
+    const prep1 = prepLocked(root, { attempt: 1 });
+    genesis.withGenesisStoreLock(root, () =>
+      run.finalizeRunTests(root, {}, prep1, { exitCode: 0, output: 'first\n' })
+    );
+    const prep2 = prepLocked(root, { attempt: 2 });
+    genesis.withGenesisStoreLock(root, () =>
+      run.finalizeRunTests(root, {}, prep2, { exitCode: 1, output: 'second\n' })
+    );
+    const logPath = path.join(root, prep1.evidenceDirRel, 'test_run.log');
+    const resultsPath = path.join(root, prep1.evidenceDirRel, 'test_results.json');
+    assert.ok(fs.existsSync(logPath));
+    assert.ok(fs.existsSync(resultsPath));
+    assert.throws(
+      () =>
+        genesis.withGenesisStoreLock(root, () =>
+          run.finalizeRunTests(root, {}, prep1, { exitCode: 0, output: 'retry old\n' })
+        ),
+      (err) => err.message === run.QA_SUPERSEDED_ALREADY_RECORDED_MSG
+    );
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
