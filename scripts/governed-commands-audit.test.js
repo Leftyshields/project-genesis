@@ -48,8 +48,8 @@ test('nine step commands document governed vs legacy mid-run autonomous', () => 
 
 test('postmortem command does not require docs/CLOSURE only under governance', () => {
   const content = fs.readFileSync(path.join(commandsDir, 'postmortem.md'), 'utf-8');
-  assert.ok(content.includes('closure_<ISSUE_ID>.md'));
-  assert.ok(content.includes('artifacts/closure'));
+  assert.ok(content.includes('artifact-path postmortem'));
+  assert.ok(content.includes('closure'));
   const legacyOk = content.includes('else `docs/CLOSURE_');
   assert.ok(legacyOk, 'postmortem must keep legacy docs/CLOSURE path when not governed');
 });

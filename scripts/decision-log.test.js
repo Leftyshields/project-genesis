@@ -67,6 +67,48 @@ test('decision log dedup is per work item and run', () => {
   }
 });
 
+test('decision log dedup: run-1 does not match run-10', () => {
+  const { logStepComplete, decisionLogContainsStep } = require('./decision-log.js');
+  const root = mkdtemp();
+  try {
+    logStepComplete(root, 'explore', ['a.md'], { work_item_id: 'wi_a', run_id: 'run-10' });
+    assert.ok(
+      decisionLogContainsStep(root, 'explore', { work_item_id: 'wi_a', run_id: 'run-10' })
+    );
+    assert.strictEqual(
+      decisionLogContainsStep(root, 'explore', { work_item_id: 'wi_a', run_id: 'run-1' }),
+      false
+    );
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('decision log dedup: same step name for two work items backfills both', () => {
+  const {
+    logStepComplete,
+    backfillDecisionLogFromWorkItem,
+    decisionsPath,
+  } = require('./decision-log.js');
+  const root = mkdtemp();
+  try {
+    logStepComplete(root, 'capture', ['a.md'], { work_item_id: 'wi_1', run_id: 'run-1' });
+    const added = backfillDecisionLogFromWorkItem(
+      root,
+      [{ name: 'capture', artifacts: ['b.md'] }],
+      { work_item_id: 'wi_2', run_id: 'run-2' }
+    );
+    assert.strictEqual(added, 1);
+    const rows = fs
+      .readFileSync(decisionsPath(root), 'utf-8')
+      .split('\n')
+      .filter((l) => l.includes('completed genesis step capture'));
+    assert.strictEqual(rows.length, 2);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('ingestUxTradeoffsFromDesign appends rows for tradeoff blocks', () => {
   const root = mkdtemp();
   try {

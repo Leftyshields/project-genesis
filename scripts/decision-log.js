@@ -141,16 +141,30 @@ function logStepComplete(repoRoot, stepName, artifacts, scope = {}) {
  * @param {string} stepName
  * @param {{ work_item_id?: string, run_id?: string }} scope
  */
+/**
+ * @param {string} line
+ * @returns {{ wi: string, run: string } | null}
+ */
+function parseEvidenceScopeFromLine(line) {
+  const cells = line.split('\t');
+  const evidence = cells[4] || '';
+  const match = evidence.match(/^wi:([^;]+);run:([^;]+)/);
+  if (!match) return null;
+  return { wi: match[1], run: match[2] };
+}
+
 function decisionLogContainsStep(repoRoot, stepName, scope = {}) {
-  const filePath = decisionsPath(repoRoot);
   const rel = DECISIONS_REL;
   if (!gfs.existsSync(repoRoot, rel)) return false;
   const text = gfs.readFileSync(repoRoot, rel, 'utf-8');
   const needle = `completed genesis step ${stepName}`;
   const wi = scope.work_item_id || 'none';
   const run = scope.run_id || 'none';
-  const prefix = `wi:${wi};run:${run}`;
-  return text.split('\n').some((line) => line.includes(needle) && line.includes(prefix));
+  return text.split('\n').some((line) => {
+    if (!line.includes(needle)) return false;
+    const parsed = parseEvidenceScopeFromLine(line);
+    return parsed !== null && parsed.wi === wi && parsed.run === run;
+  });
 }
 
 /**
@@ -189,4 +203,5 @@ module.exports = {
   logStepComplete,
   decisionLogContainsStep,
   backfillDecisionLogFromWorkItem,
+  parseEvidenceScopeFromLine,
 };
