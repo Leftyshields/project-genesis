@@ -36,10 +36,9 @@ jobs:
           node-version: "20"
 
       - name: Run instantiate tests (${{ matrix.installer }} path)
-        env:
-          PATH: ${{ matrix.installer == 'cp' && format('{0}/empty-bin:{1}', runner.temp, env.PATH) || env.PATH }}
         run: |
           if [ "${{ matrix.installer }}" = "cp" ]; then
             mkdir -p "${RUNNER_TEMP}/empty-bin"
+            export PATH="${RUNNER_TEMP}/empty-bin:${PATH}"
           fi
           npm run test:instantiate
