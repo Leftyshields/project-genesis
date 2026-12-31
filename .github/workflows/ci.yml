@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -18,3 +21,25 @@ jobs:
 
       - name: Run tests
         run: npm test
+
+  instantiate:
+    if: github.repository == 'Leftyshields/project-genesis'
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        installer: [rsync, cp]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Run instantiate tests (${{ matrix.installer }} path)
+        env:
+          PATH: ${{ matrix.installer == 'cp' && format('{0}/empty-bin:{1}', runner.temp, env.PATH) || env.PATH }}
+        run: |
+          if [ "${{ matrix.installer }}" = "cp" ]; then
+            mkdir -p "${RUNNER_TEMP}/empty-bin"
+          fi
+          npm run test:instantiate

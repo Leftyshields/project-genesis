@@ -106,6 +106,7 @@ if command -v rsync >/dev/null 2>&1; then
     --exclude='node_modules' \
     --exclude='/docs/design/' \
     --exclude='/.genesis/project/' \
+    --exclude='/.github/' \
     "$SOURCE/" "$TARGET/"
 else
   # Fallback: copy top level, skipping docs/design (never copy then delete in target)
@@ -121,6 +122,8 @@ else
           [ "$gname" = "project" ] && continue
           cp -r "$gitem" "$TARGET/.genesis/"
         done
+      elif [ "$name" = ".github" ]; then
+        continue
       elif [ "$name" = "docs" ]; then
         mkdir -p "$TARGET/docs"
         for docitem in "$SOURCE/docs"/*; do
@@ -148,7 +151,7 @@ else
       [ "$name" = "." ] && continue
       [ "$name" = ".." ] && continue
       case "$name" in
-        .git|.logs|.ai) continue ;;
+        .git|.github|.logs|.ai) continue ;;
         .tmp-*) continue ;;
         .genesis)
           mkdir -p "$TARGET/.genesis"

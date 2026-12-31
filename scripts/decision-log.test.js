@@ -84,6 +84,33 @@ test('decision log dedup: run-1 does not match run-10', () => {
   }
 });
 
+test('decision log backfill for two work items same step adds both without duplicates on retry', () => {
+  const { logStepComplete, backfillDecisionLogFromWorkItem, decisionsPath } = require('./decision-log.js');
+  const root = mkdtemp();
+  try {
+    logStepComplete(root, 'explore', ['wi1.md'], { work_item_id: 'wi_1', run_id: 'run-1' });
+    const added = backfillDecisionLogFromWorkItem(
+      root,
+      [{ name: 'explore', artifacts: ['wi2.md'] }],
+      { work_item_id: 'wi_2', run_id: 'run-2' }
+    );
+    assert.strictEqual(added, 1);
+    const again = backfillDecisionLogFromWorkItem(
+      root,
+      [{ name: 'explore', artifacts: ['wi2.md'] }],
+      { work_item_id: 'wi_2', run_id: 'run-2' }
+    );
+    assert.strictEqual(again, 0);
+    const rows = fs
+      .readFileSync(decisionsPath(root), 'utf-8')
+      .split('\n')
+      .filter((l) => l.includes('completed genesis step explore'));
+    assert.strictEqual(rows.length, 2);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('decision log backfill for second work item fails when decisions.tsv is a symlink', () => {
   const { logStepComplete, backfillDecisionLogFromWorkItem, decisionsPath } = require('./decision-log.js');
   const root = mkdtemp();

@@ -174,6 +174,8 @@ node scripts/genesis-state.js start-one-off wi_bug --mode interactive
 
 Slash commands follow the same governed vs legacy rules ([genesis_run.md](.cursor/commands/genesis_run.md)).
 
+`genesis-state status` may recover derived state when governance is engaged (rewrites scoped `run_config`, backfills `decisions.tsv`) under the store lock; if the lock is busy it reports read-only; exit code 1 when recovery finds inconsistent state.
+
 ### Planned (not in v1)
 
 | Topic | Status |
