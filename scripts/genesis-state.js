@@ -29,7 +29,7 @@ function usage() {
   console.log(`Usage:
   node scripts/genesis-state.js init-project --project-id <id>
   node scripts/genesis-state.js status
-    (may recover run_config and backfill decisions under the store lock; read-only if lock busy; exit 1 on recovery errors)
+    (may repair run_config and decisions; read only while the store lock is busy; exits 1 if state can't be repaired)
   node scripts/genesis-state.js work-item create --id <id> [--type story|bug|design_investigation|adhoc] [--epic-id <id>] [--phase-id <id>] [--capture-issue-id <id>] [--depends-on a,b] [--direct-workflow]
   node scripts/genesis-state.js backlog set --file <path>
   node scripts/genesis-state.js eligible
@@ -109,13 +109,21 @@ if (require.main === module) {
       const record = genesis.initProjectStore(repoRoot, { project_id: projectId });
       console.log(JSON.stringify(record, null, 2));
     } else if (cmd === 'status') {
-      const snap = genesis.buildStatusSnapshot(repoRoot);
+      let snap;
+      let exitCode = 0;
+      try {
+        snap = genesis.buildStatusSnapshot(repoRoot);
+      } catch (err) {
+        console.error(err.message);
+        process.exit(1);
+      }
       console.log(JSON.stringify(snap.status, null, 2));
       if (snap.readOnly) {
         console.error(
-          'status: store lock held by another process; output is read-only (no recovery or run_config writes)'
+          'status: another process holds the store lock, so nothing was repaired or written.'
         );
       }
+      if (exitCode) process.exit(exitCode);
     } else if (cmd === 'work-item' && argv[1] === 'create') {
       const id = parseFlag(argv, '--id');
       if (!id) throw new Error('work-item create requires --id');

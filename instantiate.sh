@@ -3,7 +3,9 @@
 # Instantiate Project Genesis into a new project directory (copy-all-except).
 # E2E definition: after copy, "npm test" and "node scripts/run-path.js .genome/mission.md" must work.
 #
-# Excludes: .git .logs/ .ai/ .tmp-* node_modules docs/design/ .genesis/project/ (then creates empty .ai/context/)
+# Excludes: .git .logs/ .ai/ .tmp-* node_modules docs/design/ .genesis/project/ .github/ (then creates empty .ai/context/)
+# .github/ is not copied so a new project does not inherit Genesis CI or have its workflows overwritten.
+# After instantiate, add your own CI and enable secret scanning with push protection or GitGuardian.
 # (Do not add excludes that would break e2e; see above.)
 #
 # Usage: instantiate.sh <pg-source-dir> <target-dir> [--force] [--no-verify]

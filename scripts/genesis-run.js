@@ -115,21 +115,36 @@ function pathRel(repoRoot, targetPath) {
   return path.relative(repoRoot, abs).replace(/\\/g, '/');
 }
 
-/** @param {string} repoRoot */
-function readRunConfig(repoRoot) {
+function withGovernedStoreLock(repoRoot, fn) {
   const gs = genesisState();
   if (gs?.projectWorkflowEngaged(repoRoot)) {
-    const recovered = gs.recoverRunState(repoRoot);
-    if (recovered.config) {
-      return recovered.config;
-    }
-    const filePath = runConfigFilePath(repoRoot);
-    const rel = pathRel(repoRoot, filePath);
-    if (!gfs.existsSync(repoRoot, rel)) return null;
+    return gs.withGenesisStoreLock(repoRoot, fn);
+  }
+  return fn();
+}
+
+/** @param {string} repoRoot @param {{ readOnlyOnLockBusy?: boolean }} [options] */
+function readRunConfig(repoRoot, options = {}) {
+  const gs = genesisState();
+  if (gs?.projectWorkflowEngaged(repoRoot)) {
     try {
-      return JSON.parse(gfs.readFileSync(repoRoot, rel, 'utf-8'));
-    } catch {
-      return gs.readRunConfigCacheBestEffort?.(repoRoot, gs.activeWorkItemId(repoRoot)) ?? null;
+      const recovered = gs.recoverRunState(repoRoot);
+      if (recovered.config) {
+        return recovered.config;
+      }
+      const filePath = runConfigFilePath(repoRoot);
+      const rel = pathRel(repoRoot, filePath);
+      if (!gfs.existsSync(repoRoot, rel)) return null;
+      try {
+        return JSON.parse(gfs.readFileSync(repoRoot, rel, 'utf-8'));
+      } catch {
+        return gs.readRunConfigCacheBestEffort?.(repoRoot, gs.activeWorkItemId(repoRoot)) ?? null;
+      }
+    } catch (err) {
+      if (options.readOnlyOnLockBusy && err.code === 'GENESIS_STORE_LOCK_BUSY') {
+        return gs.readGovernedRunConfigWithoutRecovery(repoRoot);
+      }
+      throw err;
     }
   }
   const filePath = runConfigFilePath(repoRoot);
@@ -511,6 +526,10 @@ function qaResultsPath(repoRoot) {
  * @param {{ attempt?: number, remediationAttempted?: boolean, testCommand?: string }} options
  */
 function runTests(repoRoot, options = {}) {
+  return withGovernedStoreLock(repoRoot, () => runTestsInner(repoRoot, options));
+}
+
+function runTestsInner(repoRoot, options = {}) {
   const attempt = options.attempt || 1;
   const testCommand = options.testCommand || 'npm test';
   if (testCommand !== 'npm test') {
@@ -567,7 +586,18 @@ function runTests(repoRoot, options = {}) {
 
 /** @param {string} repoRoot */
 function getStatus(repoRoot) {
-  return readRunConfig(repoRoot);
+  try {
+    return { config: readRunConfig(repoRoot), lockBusy: false };
+  } catch (err) {
+    if (err.code === 'GENESIS_STORE_LOCK_BUSY') {
+      const gs = genesisState();
+      return {
+        config: gs.readGovernedRunConfigWithoutRecovery(repoRoot),
+        lockBusy: true,
+      };
+    }
+    throw err;
+  }
 }
 
 function printUsage() {
@@ -611,12 +641,17 @@ if (require.main === module) {
       const config = initRun(repoRoot, { mode, reflect: reflect ? true : undefined });
       console.log(JSON.stringify(config, null, 2));
     } else if (cmd === 'status') {
-      const config = getStatus(repoRoot);
+      const { config, lockBusy } = getStatus(repoRoot);
       if (!config) {
         console.error('No run_config.json found');
         process.exit(1);
       }
       console.log(JSON.stringify(config, null, 2));
+      if (lockBusy) {
+        console.error(
+          'status: another process holds the store lock, so nothing was repaired or written.'
+        );
+      }
     } else if (cmd === 'validate-gate') {
       const stepName = argv[1];
       if (!stepName) {
@@ -656,7 +691,9 @@ if (require.main === module) {
           'log-decision requires <phase> <decision> <why> <evidence> <result>'
         );
       }
-      appendDecisionRow(repoRoot, phase, decision, why, evidence, result);
+      withGovernedStoreLock(repoRoot, () => {
+        appendDecisionRow(repoRoot, phase, decision, why, evidence, result);
+      });
       console.log(JSON.stringify({ logged: true, file: DECISIONS_REL }, null, 2));
     } else if (cmd === 'test') {
       let attempt = 1;

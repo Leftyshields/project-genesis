@@ -27,7 +27,7 @@ node scripts/genesis-state.js clear-halt <wi>
 node scripts/genesis-state.js baseline record --evidence <file>
 ```
 
-`status` may run automatic recovery when governance is engaged: it takes the genesis store lock, may rewrite the derived scoped `run_config.json` from the work item, and may backfill `decisions.tsv`. If another process holds the lock, `status` prints a read-only snapshot without writing. It exits with code 1 when recovery detects inconsistent state.
+When governance is engaged, `status` can also repair derived state. It rebuilds the scoped `run_config.json` from the work item and fills in missing `decisions.tsv` rows. If another command holds the store lock, `status` only reads and changes nothing (stderr: `status: another process holds the store lock, so nothing was repaired or written.`). It exits with code 1 if it finds state it cannot repair.
 
 Example `backlog.json`:
 

@@ -174,7 +174,7 @@ node scripts/genesis-state.js start-one-off wi_bug --mode interactive
 
 Slash commands follow the same governed vs legacy rules ([genesis_run.md](.cursor/commands/genesis_run.md)).
 
-`genesis-state status` may recover derived state when governance is engaged (rewrites scoped `run_config`, backfills `decisions.tsv`) under the store lock; if the lock is busy it reports read-only; exit code 1 when recovery finds inconsistent state.
+When governance is engaged, `status` can also repair derived state. It rebuilds the scoped `run_config.json` from the work item and fills in missing `decisions.tsv` rows. If another command holds the store lock, `status` only reads and changes nothing. It exits with code 1 if it finds state it can't repair.
 
 ### Planned (not in v1)
 
@@ -247,6 +247,8 @@ In **interactive mode**, you can participate in that decision. In **autonomous m
 The goal is **intentional interaction design** alongside maintainable code: not just software that runs, but software that makes sense to the people using it.
 
 ## Working in an instantiated project
+
+The installer does not copy `.github/`, so your project does not inherit Genesis CI or have its workflows overwritten. After instantiate, add your own CI and enable secret scanning with push protection or GitGuardian.
 
 After creating your project:
 
