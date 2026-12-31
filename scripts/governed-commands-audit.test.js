@@ -36,6 +36,10 @@ test('nine step commands document governed vs legacy mid-run autonomous', () => 
       `${file} must name governed autonomous entry via start-story --mode autonomous`
     );
     assert.ok(
+      content.includes('start-one-off'),
+      `${file} must name start-one-off for bug, design_investigation, and adhoc`
+    );
+    assert.ok(
       !FORBIDDEN_BARE_INIT.test(content),
       `${file} still instructs bare genesis-run init without governance guard`
     );

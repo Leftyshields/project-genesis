@@ -129,6 +129,33 @@ function logStepComplete(repoRoot, stepName, artifacts) {
   }
 }
 
+/**
+ * @param {string} repoRoot
+ * @param {string} stepName
+ */
+function decisionLogContainsStep(repoRoot, stepName) {
+  const filePath = decisionsPath(repoRoot);
+  if (!fs.existsSync(filePath)) return false;
+  const text = fs.readFileSync(filePath, 'utf-8');
+  const needle = `completed genesis step ${stepName}`;
+  return text.split('\n').some((line) => line.includes(needle));
+}
+
+/**
+ * Append decision rows for completed steps missing from the trail (idempotent).
+ * @param {string} repoRoot
+ * @param {object[]} stepsCompleted
+ */
+function backfillDecisionLogFromWorkItem(repoRoot, stepsCompleted) {
+  let added = 0;
+  for (const step of stepsCompleted || []) {
+    if (!step?.name || decisionLogContainsStep(repoRoot, step.name)) continue;
+    logStepComplete(repoRoot, step.name, step.artifacts || []);
+    added += 1;
+  }
+  return added;
+}
+
 module.exports = {
   DECISIONS_REL,
   HEADER,
@@ -139,4 +166,6 @@ module.exports = {
   appendRunStartRow,
   ingestUxTradeoffsFromDesign,
   logStepComplete,
+  decisionLogContainsStep,
+  backfillDecisionLogFromWorkItem,
 };

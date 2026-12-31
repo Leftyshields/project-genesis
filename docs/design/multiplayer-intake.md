@@ -96,7 +96,9 @@ Items below are **Proposed, not decided by Brian** (Proposed solution) unless la
 - **Accepted (D10, Brian Dec 30, 2026):** Reconcile placement and recovery model; the artifact and approval contract stays open.
 - **Proposed, not decided by Brian:** Capture Readiness Gate that waits instead of failing (turn 12).
 - **Proposed, not decided by Brian:** Autonomous Mode as separate from creator count (turn 13).
-- **Proposed, not decided by Brian:** Illustrative `.genome/` layout and three knowledge types (turn 15). **Accepted (D7):** versioned authoritative project context separate from private local context and framework Genome configuration; exact committed layout stays OPEN. Reversible migration of existing projects (turn 16) stays design input for D15.
+- **Proposed, not decided by Brian:** Illustrative `.genome/` layout and three knowledge types (turn 15).
+- **Accepted (D7, Brian Dec 30, 2026):** Versioned authoritative project context in the repo, separate from private local context and framework Genome configuration; exact committed layout stays OPEN.
+- Reversible migration of existing projects (turn 16) stays design input for D15.
 - **Proposed, not decided by Brian:** Genesis Guide, progressive disclosure (turn 17).
 - **Accepted (D6, Brian Dec 30, 2026):** Native agent as conversational interface; Genesis as governing protocol with enforceable runtime contracts.
 - **Proposed, not decided by Brian:** "Enter Genesis Mode", its variants, "Exit Genesis Mode", bootstrap files (turns 19 to 21, 26, 31).

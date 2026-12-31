@@ -4,7 +4,7 @@ Companion to `genesis-state-foundation.md`. Records provisional v1 choices for t
 
 **Parent Capture:** Refs [#31](https://github.com/Leftyshields/project-genesis/issues/31).
 
-## Provisional layout (D7 OPEN)
+## Provisional layout (D7 accepted; exact layout OPEN)
 
 | Path | Role |
 | ---- | ---- |
@@ -54,7 +54,7 @@ These IDs are separate from State Foundation design R1 to R5 in `genesis-state-f
 
 | Area | Enforcement | Tests |
 | ---- | ----------- | ----- |
-| R1 Story start | Backlog membership, no completed restart, approval bound to capture issue id, dependencies, and type (`approval_binding_hash`), execution mode check, dependency satisfaction (failed delivery does not count) | `lib/genesis-review-regression.test.js` R1, dependency R3 |
+| R1 Story start | Backlog membership, no completed restart, `approval_binding_hash` over capture issue id + sorted `depends_on` + `work_item_type`, execution mode check, dependency satisfaction (failed delivery does not count) | `lib/genesis-review-regression.test.js` R1, dependency R3 |
 | R2 Artifacts | Scoped realpath validation (no symlink escape), capture issue id match, content hashes on step record | R2 regression tests, cross-story legacy gate test |
 | R3 QA / delivery | `final_passed` required for qa gate; `genesis-run test` writes scoped `test_results.json`; failed delivery blocks dependents | R3 regression; scenario 10 uses real `genesis-run test` |
 | R4 Identity | `init-project` and `createWorkItem` refuse overwrites | R4 regression |
@@ -75,7 +75,7 @@ Concurrent updates must end at revision **44** (four processes times eight updat
 | 4 Crash recovery | `writeJsonAtomic` (temp, fsync, rename). `persistStepCompletion` updates work item under lock first, then atomic scoped `run_config`. `recoverRunState` runs on normal `readRunConfig`, `init`, and `step-complete` when governance is engaged. Stale per-work-item `.lock` files are removed after two minutes. Dual-write faults injected via test-only hooks on `persistStepCompletion`, not production env vars. Migration tracks `created_files` for rollback via `migrate rollback`. | durable write test, persist hooks, recover test, migration retry test, stale lock test |
 | 5 Concurrent local updates | `updateWorkItem` with expected `revision`, `retryOnStale`, and cross-process `.lock` file per work item. | stale revision test, `scripts/genesis-state.concurrent.test.js` |
 | 6 Legacy migration | `migrate`; one-time `adoptLegacyArtifactsOnce`; rollback with path validation. | migration test, rollback test, interrupted migration, legacy cross-story gate test |
-| 7 ID and path validation | Slash-safe id regex in `lib/genesis-state.js`; `resolveConfinedPath` blocks `..` and symlink escape; `assertArtifactInActiveScope` for gate paths. | ID and path tests |
+| 7 ID and path validation | IDs allow only lowercase letters, digits, `_`, and `-`; `resolveConfinedPath` blocks `..` and symlink escape; `assertArtifactInActiveScope` for gate paths. | ID and path tests |
 | 8 Instantiate exclude | `instantiate.sh` excludes `.genesis/project/` in rsync and cp fallback. | `scripts/instantiate.test.js` |
 | 9 Untrusted input | `normalize*Record` and `assertTrustedShape`; secret patterns rejected in shared records. | trust test |
 | 10 R5 gate hardening | `runWorkflowComplete`, issue ID change guard, `mergeGateArtifacts` in `genesis-run.js`; scoped artifacts when governance is engaged. | `scripts/genesis-run.test.js` R5 tests (these three behaviors failed on `main` at `66730d82`) |
@@ -88,14 +88,14 @@ Concurrent updates must end at revision **44** (four processes times eight updat
 | Spec # | Coverage |
 | ------ | -------- |
 | 1 Greenfield project | `buildProjectStatus`: `project_lifecycle`, `planning_position`, no `active_work_item_id` |
-| 2 Interrupted run | `buildProjectStatus`: `active_work_item` with `workflow_position` and `missing_artifacts` |
+| 2 Interrupted run | `buildProjectStatus`: `active_work_item` with `workflow_position` and `missing_artifacts` for active or blocked items (including halted runs) |
 | 3 Operational baseline | `recordOperationalBaseline` + `operational_baseline_recorded` |
 | 4 Two local work items | `two story work items stay isolated` test |
 | 5 Legacy import | migration test; init-project before migrate documented |
 | 6 Invalid transition after complete | R5 postmortem test |
 | 7 Issue re-init | R5 issue id change test |
 | 8 Artifact gate | R5 custom artifacts test; scoped path rejection in `validateStepGate` |
-| 9 Reconcile revisit | Out of v1 scope (D10 OPEN) |
+| 9 Reconcile revisit | Out of v1 scope (D10 contract OPEN) |
 | 10 Epic two stories | `scripts/genesis-state-scenario10.e2e.test.js` |
 
 ## D15 migration (OPEN)

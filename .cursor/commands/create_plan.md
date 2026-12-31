@@ -170,9 +170,9 @@ This plan will be used by execution agents.
 
 If `run_config.json` has `mode: "autonomous"`: write the plan to `node scripts/genesis-state.js artifact-path create_plan` (or `.ai/context/last_plan.md` when not governed) with `# Issue ID` matching capture; run `step-complete create_plan`; **immediately** continue with `/pre_implementation_checklist` logic in the same session.
 
-Always persist the plan to that path (not chat-only).
+Always persist the plan to `node scripts/genesis-state.js artifact-path create_plan` when governed, or `.ai/context/last_plan.md` when not governed (not chat-only).
 
-**Mid-run `--autonomous`:** When project governance is **not** engaged (`node scripts/genesis-state.js status` shows `governance_engaged: false`), run `npm run genesis:run -- init --autonomous` and continue per [genesis_run.md](genesis_run.md). When governance **is** engaged, never call `genesis-run init` directly; use `node scripts/genesis-state.js start-story <work_item_id> --mode autonomous` (or `clear-halt` then `start-story` to resume a halted run).
+**Mid-run `--autonomous`:** When project governance is **not** engaged (`node scripts/genesis-state.js status` shows `governance_engaged: false`), run `npm run genesis:run -- init --autonomous` and continue per [genesis_run.md](genesis_run.md). When governance **is** engaged, never call `genesis-run init` directly; use `node scripts/genesis-state.js start-story <work_item_id> --mode autonomous` for stories, or `start-one-off <work_item_id> --mode autonomous` for `bug`, `design_investigation`, and `adhoc`. Use `clear-halt <work_item_id>` then the same start command to resume a halted run.
 
 ---
 

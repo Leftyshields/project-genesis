@@ -27,9 +27,8 @@ Master entry for the nine-step Genesis pipeline. Initializes run state via `scri
 When `governance_engaged` is **true**:
 
 1. Never call `genesis-run init` without `start-story` / `start-one-off` authorization.
-2. Use `node scripts/genesis-state.js start-story <work_item_id> --mode autonomous` for autonomous takeover.
-3. If the run is halted, `node scripts/genesis-state.js clear-halt <work_item_id>` then `start-story` to resume.
-4. After failed QA (`final_passed: false` in scoped `test_results.json`), continue to postmortem with closure artifacts; delivery remains failed for dependencies.
+2. Use `node scripts/genesis-state.js start-story <work_item_id> --mode autonomous` for stories, or `start-one-off <work_item_id> --mode autonomous` for `bug`, `design_investigation`, and `adhoc`.
+3. If the run is halted, `node scripts/genesis-state.js clear-halt <work_item_id>` then the same start command to resume.
 
 ### 1b. Mode unclear — ask immediately (before `init`) — `/genesis_run` entry only
 
@@ -53,10 +52,9 @@ Which do you want? Reply **autonomous** or **interactive**, or re-send with `--a
 
 ### 2. Initialize (first shell action — after mode is known)
 
-When `node scripts/genesis-state.js status` shows `"governance_engaged": true`, run `init` only through `genesis-state start-story` / `start-one-off`. Each step must read and write artifacts at `node scripts/genesis-state.js artifact-path <step>` (same path in `step-complete --artifacts`). Legacy `.ai/context/` files are not copied into other work items; only `migrate` adopts them once for the migrated work item.
+When `node scripts/genesis-state.js status` shows `"governance_engaged": true`, run `init` only through `genesis-state start-story` / `start-one-off` with `--mode interactive` or `--mode autonomous`. For each step except `execute_plan` and `postmortem`, read and write artifacts at the path printed by `node scripts/genesis-state.js artifact-path <step>` (same paths in `step-complete --artifacts`). For `postmortem`, use the two paths from steps 1–2 of the postmortem command. Legacy `.ai/context/` files are not copied into other work items; only `migrate` adopts them once for the migrated work item.
 
 ```bash
-npm run genesis:run -- init [--autonomous|--interactive] [--reflect]
 npm run genesis:run -- status
 ```
 
@@ -135,18 +133,18 @@ Writes `.ai/context/run_config.json` (`mode`, `issue_id`, `steps`, `halted`, …
 After `node scripts/genesis-state.js init-project`, backlog setup, and story approval, **do not** call `genesis-run init` directly. Authorized entry:
 
 ```bash
-node scripts/genesis-state.js approve-start <work_item_id>
-node scripts/genesis-state.js start-story <work_item_id> [--autonomous|--interactive]
-# or: start-one-off <work_item_id> for bug / design_investigation / adhoc
+node scripts/genesis-state.js approve-start <work_item_id> [--mode interactive|autonomous] [--note text]
+node scripts/genesis-state.js start-story <work_item_id> [--mode interactive|autonomous]
+node scripts/genesis-state.js start-one-off <work_item_id> [--mode interactive|autonomous]
 ```
 
-That start path calls `genesis-run init` with authorization, sets the active work item, and uses scoped `.ai/context/genesis/runs/<work_item_id>/run_config.json` and artifacts. Resolve artifact paths with `node scripts/genesis-state.js artifact-path <step>`. Import an in-flight legacy run with `node scripts/genesis-state.js migrate --work-item <id>` after `init-project`.
+That start path calls `genesis-run init` with authorization, sets the active work item, and uses scoped `.ai/context/genesis/runs/<work_item_id>/run_config.json` and artifacts. Import an in-flight legacy run with `node scripts/genesis-state.js migrate --work-item-id <id>` after `init-project`.
 
-If `last_capture.md` exists, `issue_id` is copied from its `# Issue ID` header.
+**Legacy only:** If legacy `last_capture.md` exists, `issue_id` is copied from its `# Issue ID` header on `genesis-run init`.
 
-**Re-init:** Same mode updates `issue_id` and `--reflect`. **Mid-run takeover (legacy only):** `init --autonomous` upgrades interactive runs (preserves `steps`). Under governance, use `start-story --mode autonomous` or `clear-halt` then resume instead of bare `init`. Delete legacy `run_config.json` to start fresh when not governed.
+**Re-init (legacy only):** Same mode updates `issue_id` and `--reflect`. **Mid-run takeover (legacy only):** `init --autonomous` upgrades interactive runs (preserves `steps`). Under governance, use `start-story --mode autonomous`, `start-one-off --mode autonomous`, or `clear-halt` then resume instead of bare `init`. Delete legacy `run_config.json` to start fresh when not governed.
 
-**New issue after a completed run:** If `last_capture.md` has a **different** Issue ID than `run_config.json`, or the prior issue already has a closure doc and all nine steps are complete, **delete** `run_config.json` then `init`. Do not preserve completed steps from a closed issue — `expectedNextStep` will be empty and later `step-complete` calls will fail.
+**New issue after a completed run (legacy only):** If `last_capture.md` has a **different** Issue ID than `run_config.json`, or the prior issue already has a closure doc and all nine steps are complete, **delete** `run_config.json` then `init`. Do not preserve completed steps from a closed issue — `expectedNextStep` will be empty and later `step-complete` calls will fail.
 
 ---
 

@@ -405,19 +405,13 @@ function stepComplete(repoRoot, stepName, artifacts = [], options = {}) {
   const gateArtifacts = mergeGateArtifacts(stepName, artifacts, repoRoot);
 
   if (gs?.projectWorkflowEngaged(repoRoot) && gs.activeWorkItemId(repoRoot)) {
-    if (!options.skipGateCheck) {
-      const gate = validateStepGate(repoRoot, stepName, {
-        artifacts: gateArtifacts,
-        requireOrder: false,
-      });
-      if (!gate.valid) {
-        throw new Error(`Step gate failed for "${stepName}": missing ${gate.missing.join(', ')}`);
-      }
-    }
     const result = gs.completeGovernedStep(repoRoot, {
       stepName,
-      gateArtifacts,
-      skipGateCheck: true,
+      customArtifacts: artifacts,
+      mergeArtifacts: (step, arts) => mergeGateArtifacts(step, arts, repoRoot),
+      validateFileGate: (root, step, arts) =>
+        validateStepGate(root, step, { artifacts: arts, requireOrder: false }),
+      skipGateCheck: options.skipGateCheck,
       logDecisionRow: () => logStepComplete(repoRoot, stepName, gateArtifacts),
     });
     return result.config;

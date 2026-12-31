@@ -29,7 +29,7 @@ function usage() {
   console.log(`Usage:
   node scripts/genesis-state.js init-project --project-id <id>
   node scripts/genesis-state.js status
-  node scripts/genesis-state.js work-item create --id <id> [--type story] [--epic-id <id>] [--depends-on a,b]
+  node scripts/genesis-state.js work-item create --id <id> [--type story|bug|design_investigation|adhoc] [--epic-id <id>] [--phase-id <id>] [--capture-issue-id <id>] [--depends-on a,b] [--direct-workflow]
   node scripts/genesis-state.js backlog set --file <path>
   node scripts/genesis-state.js eligible
   node scripts/genesis-state.js approve-start <work_item_id> [--mode interactive|autonomous] [--note text]

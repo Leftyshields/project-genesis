@@ -95,6 +95,40 @@ test('crash injection: clear-halt recoverable', () => {
   }
 });
 
+test('crash injection: cold start-story retry after fail-before-init-run', () => {
+  const root = mkdtemp();
+  try {
+    genesis.initProjectStore(root, { project_id: 'proj_cold' });
+    genesis.createWorkItem(root, {
+      work_item_id: 'wi_cold',
+      work_item_type: 'story',
+      capture_issue_id: 'EPH-COLD',
+    });
+    genesis.saveBacklog(root, { stories: [{ work_item_id: 'wi_cold', priority: 1 }] });
+    genesis.recordStoryStartApproval(root, 'wi_cold');
+    genesis.__setStartStoryTestHooksForTests({ failBeforeInitRun: true });
+    assert.throws(
+      () =>
+        genesis.startStoryDevelopment(root, 'wi_cold', {
+          initRun: (r, o) => initRun(r, o),
+        }),
+      /fail_before_init_run/
+    );
+    genesis.__setStartStoryTestHooksForTests(null);
+    genesis.recoverRunState(root);
+    const result = genesis.startStoryDevelopment(root, 'wi_cold', {
+      initRun: (r, o) => initRun(r, o),
+    });
+    assert.ok(result.run);
+    assert.strictEqual(genesis.activeWorkItemId(root), 'wi_cold');
+    const cache = genesis.readRunConfigCacheBestEffort(root, 'wi_cold');
+    assert.strictEqual(cache.work_item_id, 'wi_cold');
+  } finally {
+    genesis.__setStartStoryTestHooksForTests(null);
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('crash injection: start-one-off resume after partial state', () => {
   const root = mkdtemp();
   try {

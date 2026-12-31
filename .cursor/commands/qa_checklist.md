@@ -13,7 +13,7 @@ When `run_config.json` has `mode: "autonomous"`:
 3. Log unresolved failures; **do not** halt — proceed to `/postmortem`.
 4. Manual checklist items: save as deferred in `.ai/context/qa_checklist_<feature-slug>.md` with `- [ ] (deferred autonomous)` prefix.
 5. If `.genome/` changed or plan requires runtime verification: run `node scripts/build.js` when tests pass.
-6. Run `npm run genesis:run -- step-complete qa --artifacts` using the governed qa artifact path plus any optional checklist file under the same work item artifacts directory when governed.
+6. When governed, run `npm run genesis:run -- step-complete qa --artifacts $(node scripts/genesis-state.js artifact-path qa),<optional_checklist>`; else `npm run genesis:run -- step-complete qa --artifacts .ai/context/test_results.json,.ai/context/qa_checklist_<feature-slug>.md`.
 7. Include **Build handoff** section in QA completion response (see below).
 8. **Immediately** continue with `/postmortem` logic in the same session — do not wait for user confirmation.
 
@@ -90,7 +90,7 @@ Run `/postmortem` (step 9). Optional: `/reflection` if documentation handoff is 
 
 The **build phase takes over after QA**, not after `/execute_plan`. Tests and manual checks gate the runtime invocation.
 
-**Mid-run `--autonomous`:** When project governance is **not** engaged (`node scripts/genesis-state.js status` shows `governance_engaged: false`), run `npm run genesis:run -- init --autonomous` and continue per [genesis_run.md](genesis_run.md). When governance **is** engaged, never call `genesis-run init` directly; use `node scripts/genesis-state.js start-story <work_item_id> --mode autonomous` (or `clear-halt` then `start-story` to resume a halted run).
+**Mid-run `--autonomous`:** When project governance is **not** engaged (`node scripts/genesis-state.js status` shows `governance_engaged: false`), run `npm run genesis:run -- init --autonomous` and continue per [genesis_run.md](genesis_run.md). When governance **is** engaged, never call `genesis-run init` directly; use `node scripts/genesis-state.js start-story <work_item_id> --mode autonomous` for stories, or `start-one-off <work_item_id> --mode autonomous` for `bug`, `design_investigation`, and `adhoc`. Use `clear-halt <work_item_id>` then the same start command to resume a halted run.
 
 ---
 
