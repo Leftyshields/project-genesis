@@ -333,7 +333,7 @@ Keep `STEP_ORDER`, `STEP_ARTIFACTS`, gate and halt semantics; add work-item scop
 1. `npm run test:instantiate` and `npm test` before migration tests.
 2. Import legacy `run_config.json` per work item without dropping history.
 3. Single-creator behavior unchanged when collaboration is off.
-4. [D15](multiplayer-open-decisions.md#d15-migration-and-upgrades) stays OPEN.
+4. [D15](multiplayer-open-decisions.md#d15-migration-and-upgrades) is ratified: non-destructive, repeatable, recoverable migrations; full upgrade mechanism deferred.
 
 ---
 
@@ -447,7 +447,7 @@ Items to settle for v1 implementation (proposal):
 
 - **Durable writes:** Persist state before advertising step completion; support crash recovery to last durable checkpoint.
 - **Atomic revision:** Check-and-write transitions with safe retries (State Foundation R3).
-- **Migration:** Repeatable, interruptible migration with rollback; per-work-item artifact files where needed (D15 OPEN).
+- **Migration:** Repeatable, interruptible migration with rollback; per-work-item artifact files where needed ([D15](multiplayer-open-decisions.md#d15-migration-and-upgrades) ratified; full upgrade mechanism deferred).
 - **Validation:** Strict ID formats; path confinement for artifact references.
 - **Instantiation:** Exclude `.genesis/project/` in `instantiate.sh` (same pattern as `docs/design/` today) before writing committed project state there.
 - **Trust:** Treat shared records as untrusted input; count only verifiable approvals toward governance state.

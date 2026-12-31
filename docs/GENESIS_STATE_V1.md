@@ -31,13 +31,16 @@ When governance is engaged, `status` can also repair derived state. It rebuilds 
 
 ## Store lock recovery
 
-Genesis uses `.genesis/project/.store.lock` (exclusive store lock) and, briefly during dead-pid reclaim, `.genesis/project/.store.lock.reclaim`. Both are gitignored and must not be committed.
+Genesis uses `.genesis/project/.store.lock` (exclusive store lock) and, briefly during stale-lock reclaim, `.genesis/project/.store.lock.reclaim`. Both are gitignored and must not be committed.
 
-If commands fail with a store lock error naming those files:
+Ordinary commands recover automatically when a prior process crashed and left a stale lock or reclaim file on **this machine** (dead pid, empty or legacy lock format, or reused pid with a mismatched start time). They never take over a **live** lock held by a running process on this host.
 
-1. Confirm no `genesis-state` or `genesis-run` process is still running, for example with `ps` and your process list.
-2. Delete `.genesis/project/.store.lock.reclaim` if it exists.
-3. If `.genesis/project/.store.lock` exists, read the pid on the first line. Only delete that lock file when that pid is not running on this machine (a dead pid).
+If you still see `store lock is busy` in the error message:
+
+1. Confirm no `genesis-state` or `genesis-run` process is still running on this machine, for example: `ps aux | grep genesis`.
+2. Open the lock file. Line 1 is pid, line 2 is hostname. If the hostname is **not** this machine, do not delete the lock just because the pid is missing locally. That lock belongs to another host. Either wait for that host to finish or set `GENESIS_STORE_LOCK_FORCE_LOCAL=1` only after you have confirmed that host is done.
+3. If the hostname is this machine and the pid is not running, retry the command (Genesis should reclaim automatically). If a reclaim file remains for several minutes, delete `.genesis/project/.store.lock.reclaim` and retry.
+4. As a last resort on this machine only, when the pid is dead, you may delete `.genesis/project/.store.lock` manually.
 
 Do not delete lock files while another genesis command is active.
 

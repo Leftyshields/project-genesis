@@ -98,9 +98,13 @@ Concurrent updates must end at revision **44** (four processes times eight updat
 | 9 Reconcile revisit | Out of v1 scope (D10 contract OPEN) |
 | 10 Epic two stories | `scripts/genesis-state-scenario10.e2e.test.js` |
 
-## D15 migration (OPEN)
+## D15 migration (RATIFIED, Brian 2026-12-30)
 
-v1 provides `migrate`, `migrate rollback`, and `rollbackMigration` only. No automatic upgrade on `genesis-run init`.
+v1 provides `migrate`, `migrate rollback`, and `rollbackMigration` only. Migrations must be non-destructive, repeatable, and recoverable. No automatic upgrade on `genesis-run init` (full upgrade mechanism deferred).
+
+## D9 implementation ownership (RATIFIED, Brian 2026-12-30)
+
+The coding agent implements, an independent agent reviews, and Brian authorizes material decisions.
 
 ## Approvals and D14
 

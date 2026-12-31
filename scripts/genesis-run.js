@@ -526,39 +526,34 @@ function qaResultsPath(repoRoot) {
  * @param {{ attempt?: number, remediationAttempted?: boolean, testCommand?: string }} options
  */
 function runTests(repoRoot, options = {}) {
-  return withGovernedStoreLock(repoRoot, () => runTestsInner(repoRoot, options));
+  const gs = genesisState();
+  if (gs?.projectWorkflowEngaged(repoRoot)) {
+    const prep = gs.withGenesisStoreLock(repoRoot, () => prepareRunTests(repoRoot, options));
+    const executed = executeRunTestsCommand(repoRoot, options, prep);
+    return gs.withGenesisStoreLock(repoRoot, () =>
+      finalizeRunTests(repoRoot, options, prep, executed)
+    );
+  }
+  return runTestsInner(repoRoot, options);
 }
 
-function runTestsInner(repoRoot, options = {}) {
+function prepareRunTests(repoRoot, options = {}) {
   const attempt = options.attempt || 1;
   const testCommand = options.testCommand || 'npm test';
   if (testCommand !== 'npm test') {
     throw new Error('Only "npm test" is supported for testCommand');
   }
-
   const resultsPath = qaResultsPath(repoRoot);
   const logFile = path.join(path.dirname(resultsPath), `test_attempt_${attempt}.log`);
-  gfs.mkdirSync(repoRoot, path.dirname(pathRel(repoRoot, logFile)), { recursive: true });
-
-  const result = spawnSync('npm', ['test'], {
-    cwd: repoRoot,
-    encoding: 'utf-8',
-    shell: false,
-  });
-
-  const exitCode = result.status ?? 1;
-  const output = `${result.stdout || ''}${result.stderr || ''}`;
-  gfs.writeFileSync(repoRoot, pathRel(repoRoot, logFile), output, 'utf-8');
-
-  /** @type {{ command: string, attempts: object[], remediation_attempted: boolean, final_passed: boolean }} */
+  const resultsRel = pathRel(repoRoot, resultsPath);
+  const gs = genesisState();
+  const activeWi = gs?.activeWorkItemId(repoRoot) ?? null;
   let results = {
     command: testCommand,
     attempts: [],
     remediation_attempted: false,
     final_passed: false,
   };
-
-  const resultsRel = pathRel(repoRoot, resultsPath);
   if (gfs.existsSync(repoRoot, resultsRel)) {
     try {
       results = JSON.parse(gfs.readFileSync(repoRoot, resultsRel, 'utf-8'));
@@ -566,22 +561,51 @@ function runTestsInner(repoRoot, options = {}) {
       /* start fresh */
     }
   }
+  return { attempt, testCommand, resultsPath, logFile, resultsRel, activeWi, results };
+}
 
-  results.command = testCommand;
-  results.attempts.push({
-    attempt,
-    exit_code: exitCode,
-    passed: exitCode === 0,
-    log_file: path.relative(repoRoot, logFile),
+function executeRunTestsCommand(repoRoot, options, prep) {
+  gfs.mkdirSync(repoRoot, path.dirname(pathRel(repoRoot, prep.logFile)), { recursive: true });
+  const result = spawnSync('npm', ['test'], {
+    cwd: repoRoot,
+    encoding: 'utf-8',
+    shell: false,
   });
-  results.final_passed = exitCode === 0;
+  const exitCode = result.status ?? 1;
+  const output = `${result.stdout || ''}${result.stderr || ''}`;
+  gfs.writeFileSync(repoRoot, pathRel(repoRoot, prep.logFile), output, 'utf-8');
+  return { exitCode, output };
+}
+
+function finalizeRunTests(repoRoot, options, prep, executed) {
+  const gs = genesisState();
+  if (gs && prep.activeWi !== gs.activeWorkItemId(repoRoot)) {
+    throw new Error('Active work item changed during test run; refused to write qa results');
+  }
+  const results = { ...prep.results };
+  results.command = prep.testCommand;
+  results.attempts.push({
+    attempt: prep.attempt,
+    exit_code: executed.exitCode,
+    passed: executed.exitCode === 0,
+    log_file: path.relative(repoRoot, prep.logFile),
+  });
+  results.final_passed = executed.exitCode === 0;
   if (options.remediationAttempted) {
     results.remediation_attempted = true;
   }
+  gfs.writeFileSync(repoRoot, prep.resultsRel, `${JSON.stringify(results, null, 2)}\n`, 'utf-8');
+  return {
+    exitCode: executed.exitCode,
+    passed: executed.exitCode === 0,
+    results,
+  };
+}
 
-  gfs.writeFileSync(repoRoot, resultsRel, `${JSON.stringify(results, null, 2)}\n`, 'utf-8');
-
-  return { exitCode, passed: exitCode === 0, results };
+function runTestsInner(repoRoot, options = {}) {
+  const prep = prepareRunTests(repoRoot, options);
+  const executed = executeRunTestsCommand(repoRoot, options, prep);
+  return finalizeRunTests(repoRoot, options, prep, executed);
 }
 
 /** @param {string} repoRoot */

@@ -204,7 +204,7 @@ R3 (intake) records that creators must understand mode implications and whether 
 
 ## D9. Who builds and reviews later slices
 
-**Status:** OPEN
+**Status:** RATIFIED (Brian, 2026-12-30)
 
 Division of design, implementation, and review work after this intake slice.
 
@@ -300,13 +300,15 @@ Related: D1.
 
 ## D15. Migration and upgrades
 
-**Status:** OPEN
+**Status:** RATIFIED (Brian, 2026-12-30)
 
 Determines how existing Genesis installations safely adopt new capabilities.
 
-**Options:** To be compared during design.
+**Decision** (ratified by Brian on Dec 30, 2026): Upgrades and migrations must be **non-destructive**, **repeatable**, and **recoverable**. State Foundation v1 ships explicit `migrate` / `migrate rollback` tooling only; a full automatic upgrade mechanism remains deferred.
 
-**Recommendation:** None yet. ChatGPT's review added this decision without recommending an answer.
+**Options considered:** To be compared during design for the deferred mechanism.
+
+**Prior recommendation:** None yet for the full upgrade mechanism. ChatGPT's review added this decision without recommending an answer for automation scope.
 
 Related: R4 (intake).
 

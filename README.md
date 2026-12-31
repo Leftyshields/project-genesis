@@ -271,7 +271,7 @@ sh scripts/verify-genesis.sh
 
 ### Store lock errors (`.store.lock` / `.store.lock.reclaim`)
 
-If `genesis-state` or `genesis-run` reports that it cannot acquire the store lock and names `.genesis/project/.store.lock` or `.genesis/project/.store.lock.reclaim`, see [Store lock recovery](docs/GENESIS_STATE_V1.md#store-lock-recovery). In short: verify no genesis CLI process is running, delete `.store.lock.reclaim` if present, and remove `.store.lock` only when its recorded owner pid is dead on this host.
+If `genesis-state` or `genesis-run` reports `store lock is busy`, see [Store lock recovery](docs/GENESIS_STATE_V1.md#store-lock-recovery). In short: run `ps aux | grep genesis` on this machine; stale locks from crashes are usually reclaimed automatically. Remove lock files manually only when the owner pid is dead on this host, or use `GENESIS_STORE_LOCK_FORCE_LOCAL=1` only after another host's run has finished.
 
 ## Documentation
 
