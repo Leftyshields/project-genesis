@@ -551,18 +551,23 @@ function assertGovernedTestFinalizeAllowed(repoRoot, prep) {
   if (wi.halted) {
     throw new Error('Work item halted during test run; refused to write qa results');
   }
-  if (prep.runId != null && wi.run_id != null && String(wi.run_id) !== String(prep.runId)) {
+  if (
+    prep.workItemRunId != null &&
+    wi.run_id != null &&
+    String(wi.run_id) !== String(prep.workItemRunId)
+  ) {
     throw new Error('Run id changed during test run; refused to write qa results');
   }
   if (prep.revision != null && wi.revision !== prep.revision) {
     throw new Error('Work item revision changed during test run; refused to write qa results');
   }
-  const runConfig = gs.readGovernedRunConfigWithoutRecovery(repoRoot);
-  if (prep.runId != null && runConfig?.run_id != null) {
-    const configRunId = String(runConfig.run_id);
-    const prepRunId = String(prep.runId);
-    if (configRunId !== prepRunId) {
-      throw new Error('Run config run id changed during test run; refused to write qa results');
+  if (prep.persistedConfigRunId != null) {
+    const persisted = gs.readRunConfigCacheBestEffort(repoRoot, prep.workItemId);
+    if (
+      !persisted?.run_id ||
+      String(persisted.run_id) !== String(prep.persistedConfigRunId)
+    ) {
+      throw new Error('Persisted run config run id changed during test run; refused to write qa results');
     }
   }
 }
@@ -579,16 +584,15 @@ function prepareRunTests(repoRoot, options = {}) {
   const gs = genesisState();
   const governed = !!(gs && gs.projectWorkflowEngaged(repoRoot));
   const workItemId = governed ? gs.activeWorkItemId(repoRoot) : null;
-  let runId = null;
+  let workItemRunId = null;
+  let persistedConfigRunId = null;
   let revision = null;
   if (governed && workItemId) {
     const wi = gs.readWorkItem(repoRoot, workItemId);
-    runId = wi.run_id ?? null;
+    workItemRunId = wi.run_id ?? null;
     revision = wi.revision;
-    const runConfig = gs.readGovernedRunConfigWithoutRecovery(repoRoot);
-    if (runConfig?.run_id) {
-      runId = runId || runConfig.run_id;
-    }
+    const persisted = gs.readRunConfigCacheBestEffort(repoRoot, workItemId);
+    persistedConfigRunId = persisted?.run_id ?? null;
   }
   return {
     attempt,
@@ -598,7 +602,8 @@ function prepareRunTests(repoRoot, options = {}) {
     resultsRel,
     workItemId,
     governed,
-    runId,
+    workItemRunId,
+    persistedConfigRunId,
     revision,
   };
 }
@@ -707,11 +712,15 @@ if (require.main === module) {
   const argv = process.argv.slice(2);
   const cmd = argv[0];
   const gsBoot = genesisState();
-  if (gsBoot?.consumeStoreLockForceLocalFromEnv) {
-    gsBoot.consumeStoreLockForceLocalFromEnv();
+  const forceLocal = argv.includes('--force-local-lock');
+  if (forceLocal && gsBoot?.assertForceLocalLockAllowedForCommand) {
+    gsBoot.assertForceLocalLockAllowedForCommand(cmd === 'status' ? 'status' : cmd);
   }
-  if (argv.includes('--force-local-lock') && gsBoot?.setStoreLockForceLocalCli) {
-    gsBoot.setStoreLockForceLocalCli();
+  if (gsBoot?.consumeStoreLockForceLocalFromEnv && cmd && cmd !== 'status') {
+    gsBoot.consumeStoreLockForceLocalFromEnv(repoRoot);
+  }
+  if (forceLocal && cmd !== 'status' && gsBoot?.setStoreLockForceLocalCli) {
+    gsBoot.setStoreLockForceLocalCli(repoRoot);
   }
 
   try {

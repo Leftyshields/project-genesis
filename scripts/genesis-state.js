@@ -17,6 +17,8 @@
  *   node scripts/genesis-state.js baseline record --evidence <path> [--note text]
  *   node scripts/genesis-state.js migrate --work-item-id <id>
  *   node scripts/genesis-state.js migrate rollback [--force]
+ *
+ * Add --force-local-lock to any command to take over a lock from another host (only after that host is done).
  *   node scripts/genesis-state.js artifact-path <step>
  */
 
@@ -41,6 +43,8 @@ function usage() {
   node scripts/genesis-state.js baseline record --evidence <path> [--note text]
   node scripts/genesis-state.js migrate --work-item-id <id>
   node scripts/genesis-state.js migrate rollback [--force]
+
+Add --force-local-lock to any mutating command to take over a lock from another host (only after that host is done).
 
 Run init-project before migrate. The legacy workflow keeps working until you migrate or start a story.`);
 }
@@ -95,15 +99,21 @@ if (require.main === module) {
   const repoRoot = process.cwd();
   const argv = process.argv.slice(2);
   const cmd = argv[0];
-  genesis.consumeStoreLockForceLocalFromEnv();
-  if (argv.includes('--force-local-lock')) {
-    genesis.setStoreLockForceLocalCli();
+  const forceLocal = argv.includes('--force-local-lock');
+  if (forceLocal) {
+    genesis.assertForceLocalLockAllowedForCommand(cmd);
+  }
+  if (forceLocal && cmd && cmd !== 'status') {
+    genesis.setStoreLockForceLocalCli(repoRoot);
   }
 
   try {
     if (!cmd || cmd === '--help') {
       usage();
       process.exit(cmd ? 0 : 1);
+    }
+    if (cmd !== 'status') {
+      genesis.consumeStoreLockForceLocalFromEnv(repoRoot);
     }
     const allowForce = cmd === 'migrate' && argv[1] === 'rollback';
     assertNoUnknownFlags(argv.slice(1), { allowForce });

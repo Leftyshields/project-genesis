@@ -162,6 +162,83 @@ test('governed test finalize rejects revision change during npm test', () => {
   }
 });
 
+function finalizeWithoutNpm(root, prepOverrides = {}) {
+  const prep = { ...run.prepareRunTests(root, { attempt: 1, testCommand: 'npm test' }), ...prepOverrides };
+  const executed = { exitCode: 0, output: 'ok\n' };
+  genesis.withGenesisStoreLock(root, () =>
+    run.finalizeRunTests(root, { remediationAttempted: false }, prep, executed)
+  );
+  return prep;
+}
+
+test('governed test finalize allows missing run_id and missing scoped run_config cache', () => {
+  const root = mkdtemp();
+  try {
+    genesis.initProjectStore(root, { project_id: 'proj_no_run' });
+    genesis.createWorkItem(root, { work_item_id: 'wi_bug', work_item_type: 'bug' });
+    genesis.setActiveWorkItem(root, 'wi_bug');
+    genesis.updateWorkItem(root, 'wi_bug', (d) => ({
+      ...d,
+      status: 'active',
+      revision: d.revision + 1,
+    }));
+    const cfg = genesis.scopedRunConfig(root, 'wi_bug');
+    try {
+      fs.rmSync(cfg, { force: true });
+    } catch {
+      /* */
+    }
+    finalizeWithoutNpm(root);
+    const qaRel = genesis.artifactWritePath(root, 'qa');
+    assert.ok(fs.existsSync(path.join(root, qaRel)));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('governed test finalize allows migrated legacy with no run_id after cache removed', () => {
+  const root = mkdtemp();
+  try {
+    seedLegacy(root);
+    const leg = JSON.parse(fs.readFileSync(path.join(root, '.ai/context/run_config.json'), 'utf-8'));
+    delete leg.run_id;
+    fs.writeFileSync(
+      path.join(root, '.ai/context/run_config.json'),
+      JSON.stringify(leg),
+      'utf-8'
+    );
+    genesis.initProjectStore(root, { project_id: 'proj_mig_norun' });
+    genesis.migrateLegacyRunConfig(root, { work_item_id: 'wi_q' });
+    const cfg = genesis.scopedRunConfig(root, 'wi_q');
+    fs.rmSync(cfg, { force: true });
+    finalizeWithoutNpm(root);
+    assert.ok(fs.existsSync(path.join(root, genesis.artifactWritePath(root, 'qa'))));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('governed test finalize still checks persisted scoped run_config run_id', () => {
+  const root = mkdtemp();
+  try {
+    engage(root, 'wi_persist');
+    const cfgPath = genesis.scopedRunConfig(root, 'wi_persist');
+    const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf-8'));
+    cfg.run_id = 'run-persist';
+    fs.writeFileSync(cfgPath, JSON.stringify(cfg), 'utf-8');
+    const prep = run.prepareRunTests(root, { attempt: 1, testCommand: 'npm test' });
+    cfg.run_id = 'run-changed';
+    fs.writeFileSync(cfgPath, JSON.stringify(cfg), 'utf-8');
+    const executed = { exitCode: 0, output: 'x' };
+    assert.throws(
+      () => run.finalizeRunTests(root, {}, prep, executed),
+      /Persisted run config run id changed/
+    );
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('governed test finalize rejects active work item switch', () => {
   const root = mkdtemp();
   try {
