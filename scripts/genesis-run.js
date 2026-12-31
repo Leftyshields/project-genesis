@@ -602,24 +602,30 @@ function assertQaExecutionEvidenceNotFinalized(repoRoot, prep) {
     .replace(/\\/g, '/');
   const logExists = gfs.existsSync(repoRoot, logRel);
   const resultsExists = gfs.existsSync(repoRoot, evidenceResultsRel);
+  const auth =
+    gs && prep.workItemId ? gs.readQaResultsJson(repoRoot, prep.workItemId) : null;
+  const authPublishedForThisRun =
+    auth &&
+    prep.qaExecution &&
+    auth.execution_id === prep.qaExecution.executionId &&
+    Number(auth.published_generation) === prep.qaExecution.generation;
+
   if (logExists && !resultsExists) {
     throw new Error(QA_INTERRUPTED_FINALIZE_MSG);
   }
-  if (logExists && resultsExists) {
+  if (resultsExists && authPublishedForThisRun) {
     throw new Error(QA_ALREADY_RECORDED_MSG);
+  }
+  if (logExists && resultsExists) {
+    throw new Error(
+      authPublishedForThisRun ? QA_ALREADY_RECORDED_MSG : QA_INTERRUPTED_FINALIZE_MSG
+    );
   }
   if (resultsExists) {
-    throw new Error(QA_ALREADY_RECORDED_MSG);
+    throw new Error(authPublishedForThisRun ? QA_ALREADY_RECORDED_MSG : QA_INTERRUPTED_FINALIZE_MSG);
   }
-  if (gs && prep.workItemId && prep.qaExecution) {
-    const auth = gs.readQaResultsJson(repoRoot, prep.workItemId);
-    if (
-      auth &&
-      auth.execution_id === prep.qaExecution.executionId &&
-      Number(auth.published_generation) === prep.qaExecution.generation
-    ) {
-      throw new Error(QA_ALREADY_RECORDED_MSG);
-    }
+  if (authPublishedForThisRun) {
+    throw new Error(QA_ALREADY_RECORDED_MSG);
   }
 }
 
@@ -644,11 +650,21 @@ function writeGovernedQaFileExclusive(repoRoot, rel, data) {
  * @param {string} finalRel
  * @param {string} data
  */
+let governedQaEvidenceWriteTestHooks = null;
+
+/** @param {object | null} hooks */
+function __setGovernedQaEvidenceWriteTestHooksForTests(hooks) {
+  governedQaEvidenceWriteTestHooks = hooks;
+}
+
 function writeGovernedQaEvidenceResultsHardLink(repoRoot, finalRel, data) {
   const tempRel = `${finalRel}.tmp-${process.pid}-${Date.now()}`;
   writeGovernedQaFileExclusive(repoRoot, tempRel, data);
   try {
     gfs.linkSync(repoRoot, tempRel, finalRel);
+    if (governedQaEvidenceWriteTestHooks?.afterHardLink) {
+      governedQaEvidenceWriteTestHooks.afterHardLink(repoRoot, tempRel, finalRel);
+    }
   } catch (err) {
     try {
       gfs.unlinkSync(repoRoot, tempRel);
@@ -763,6 +779,9 @@ function finalizeRunTests(repoRoot, options, prep, executed) {
     } catch {
       /* start fresh */
     }
+  }
+  if (!Array.isArray(results.attempts)) {
+    results.attempts = [];
   }
   results.command = prep.testCommand;
   results.attempts.push({
@@ -1016,4 +1035,5 @@ module.exports = {
   RUN_CONFIG_FILE,
   TEST_RESULTS_FILE,
   DECISIONS_REL,
+  __setGovernedQaEvidenceWriteTestHooksForTests,
 };

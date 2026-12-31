@@ -46,7 +46,7 @@ Scoped storage uses `path.basename` of each legacy artifact path. v1 assumes the
 
 Gate validation does **not** copy legacy paths into non-migrate work items. Slash commands use `artifact-path` when governed (see `.cursor/commands/` step files).
 
-`migrate rollback` deletes only paths listed in migration state that pass store confinement checks under `.genesis/project/` or `.ai/context/genesis/runs/`.
+`migrate rollback` deletes only paths listed in migration state that pass store confinement checks under `.genesis/project/` or `.ai/context/genesis/runs/`. It does not remove `.ai/context/genesis/governed-qa-history.json`.
 
 ## ChatGPT build review R1 to R8 (PR #36)
 
