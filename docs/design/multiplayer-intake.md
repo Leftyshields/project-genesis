@@ -65,7 +65,7 @@ Brian's questions are listed here with the category each now carries:
 | 19 | What instantiation language would put the agent into genesis mode. | Open decision (D3) | Unchanged |
 | 20 | Whether the agent should know process position and offer options (stated as questions). | Agreed requirement: state awareness across greenfield, mid process resume and Day 2 (R2) | ChatGPT's review, accepted by Brian on Dec 30, 2026 |
 | 27 | Whether Genesis would require a runtime for all of this. | Agreed requirement via A11: consistency with the original runtime vision (R6); runtime enforcement boundary accepted (D12) | ChatGPT's review, accepted by Brian on Dec 30, 2026 |
-| 29 | Whether the design work could stay in the current tool or should hand off to another agent. | Open decision (D9) | Unchanged |
+| 29 | Whether the design work could stay in the current tool or should hand off to another agent. | Ratified (D9): the coding agent implements, an independent agent reviews, and Brian authorizes material decisions. | ChatGPT's review, accepted by Brian on Dec 30, 2026 |
 
 ### Reclassified items
 
@@ -76,7 +76,7 @@ Reclassifications from ChatGPT's review, accepted by Brian on Dec 30, 2026:
 | R1 | Capture Issues as the foundation for collaboration | Working direction | 9, 10 | Reconcile placement accepted (D10); the artifact and approval contract stays open. |
 | R2 | State awareness: the agent knows where the process is and offers options for greenfield, mid process resume and Day 2 | Agreed requirement | 20 | State authority model accepted (D11). |
 | R3 | Creators understand the implications of execution modes and whether they can switch | Agreed requirement | 18 | Switching mechanics stay open (D8). |
-| R4 | Existing projects can be upgraded to allow collaboration | Agreed requirement | 16 | Migration architecture stays open (D15). |
+| R4 | Existing projects can be upgraded to allow collaboration | Agreed requirement | 16 | D15 ratified: migrations are non-destructive, repeatable and recoverable; the full upgrade mechanism is deferred. |
 | R5 | Shared repository context, separate from conversation history | Agreed requirement | 15, 16 | Already A3. Storage boundaries accepted (D7); exact layout stays open. |
 | R6 | Consistency with the original runtime vision | Agreed requirement | 27, 28 | Already A11. Runtime enforcement boundary accepted (D12). |
 
@@ -98,7 +98,7 @@ Items below are **Proposed, not decided by Brian** (Proposed solution) unless la
 - **Proposed, not decided by Brian:** Autonomous Mode as separate from creator count (turn 13).
 - **Proposed, not decided by Brian:** Illustrative `.genome/` layout and three knowledge types (turn 15).
 - **Accepted (D7, Brian Dec 30, 2026):** Versioned authoritative project context in the repo, separate from private local context and framework Genome configuration; exact committed layout stays OPEN.
-- Reversible migration of existing projects (turn 16) stays design input for D15.
+- Reversible migration of existing projects (turn 16) is covered by D15 (ratified).
 - **Proposed, not decided by Brian:** Genesis Guide, progressive disclosure (turn 17).
 - **Accepted (D6, Brian Dec 30, 2026):** Native agent as conversational interface; Genesis as governing protocol with enforceable runtime contracts.
 - **Proposed, not decided by Brian:** "Enter Genesis Mode", its variants, "Exit Genesis Mode", bootstrap files (turns 19 to 21, 26, 31).
@@ -214,7 +214,7 @@ Reuse means the existing file already does the job today. Extend means a later s
 | Invocation, guided wizard, onboarding | D3 OPEN; D6 accepted. Requirements A4, A5, A6 recorded for later. |
 | Concurrent development (claims, leases, collisions) | **Proposed, not decided by Brian** (turn 26). |
 | Collective learning and upstream PRs | D2 OPEN. Requirements A7 to A9 recorded. |
-| Migration and framework upgrades | R4 makes upgrade a requirement; design depends on D4 (ratified Dec 30, 2026), D7 (accepted; layout OPEN) and D15. |
+| Migration and framework upgrades | R4 makes upgrade a requirement; design depends on D4 (ratified Dec 30, 2026), D7 (accepted; layout OPEN) and D15 (ratified; full upgrade mechanism deferred). |
 | Measuring human experience criteria H1 to H6 | Needs the related features built; sample sizes and time limits are set per slice. |
 | Real second creator pilot | Later milestone; needs the above. |
 | Editing issue #31 | Out of scope for this intake slice (documentation plus `docs/design/` exclude on `instantiate.sh` only). |

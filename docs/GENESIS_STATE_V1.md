@@ -33,12 +33,12 @@ When governance is engaged, `status` can also repair derived state. It rebuilds 
 
 Genesis uses `.genesis/project/.store.lock` (exclusive store lock) and, briefly during stale-lock reclaim, `.genesis/project/.store.lock.reclaim`. Both are gitignored and must not be committed.
 
-Ordinary commands recover automatically when a prior process crashed and left a stale lock or reclaim file on **this machine** (dead pid, empty or legacy lock format, or reused pid with a mismatched start time). They never take over a **live** lock held by a running process on this host.
+Ordinary commands recover automatically when a prior process crashed and left a stale lock or reclaim file on **this machine** (dead pid, or empty, malformed and legacy lock formats after a short grace period, or reused pid with a mismatched start time). On Linux, reused pid detection uses `/proc/<pid>/stat` start time when available; when it is unavailable Genesis does not claim cross-process reuse detection. They never take over a **live** lock held by a running process on this host.
 
 If you still see `store lock is busy` in the error message:
 
 1. Confirm no `genesis-state` or `genesis-run` process is still running on this machine, for example: `ps aux | grep genesis`.
-2. Open the lock file. Line 1 is pid, line 2 is hostname. If the hostname is **not** this machine, do not delete the lock just because the pid is missing locally. That lock belongs to another host. Either wait for that host to finish or set `GENESIS_STORE_LOCK_FORCE_LOCAL=1` only after you have confirmed that host is done.
+2. Open the lock file. Line 1 is pid, line 2 is hostname. If the hostname is **not** this machine, do not delete the lock just because the pid is missing locally. That lock belongs to another host. Either wait for that host to finish or set `GENESIS_STORE_LOCK_FORCE_LOCAL=1` (or pass `--force-local-lock` on a single command) only after you have confirmed that host is done. This tells Genesis to treat a lock from another host as reclaimable on this machine.
 3. If the hostname is this machine and the pid is not running, retry the command (Genesis should reclaim automatically). If a reclaim file remains for several minutes, delete `.genesis/project/.store.lock.reclaim` and retry.
 4. As a last resort on this machine only, when the pid is dead, you may delete `.genesis/project/.store.lock` manually.
 

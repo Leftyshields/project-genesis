@@ -271,7 +271,7 @@ sh scripts/verify-genesis.sh
 
 ### Store lock errors (`.store.lock` / `.store.lock.reclaim`)
 
-If `genesis-state` or `genesis-run` reports `store lock is busy`, see [Store lock recovery](docs/GENESIS_STATE_V1.md#store-lock-recovery). In short: run `ps aux | grep genesis` on this machine; stale locks from crashes are usually reclaimed automatically. Remove lock files manually only when the owner pid is dead on this host, or use `GENESIS_STORE_LOCK_FORCE_LOCAL=1` only after another host's run has finished.
+If `genesis-state` or `genesis-run` reports `store lock is busy`, see [Store lock recovery](docs/GENESIS_STATE_V1.md#store-lock-recovery). In short: run `ps aux | grep genesis` on this machine; stale locks from crashes are usually reclaimed automatically. Remove lock files manually only when the owner pid is dead on this host, or use `GENESIS_STORE_LOCK_FORCE_LOCAL=1` (this lets this machine take over the other host's lock) only after another host's run has finished. You can also pass `--force-local-lock` once on a `genesis-state` or `genesis-run` command instead of setting the environment variable.
 
 ## Documentation
 

@@ -67,9 +67,10 @@ const KNOWN_FLAGS = new Set([
   '--work-item-id',
   '--help',
   '--force',
+  '--force-local-lock',
 ]);
 
-const VALUELESS_FLAGS = new Set(['--direct-workflow', '--help', '--force']);
+const VALUELESS_FLAGS = new Set(['--direct-workflow', '--help', '--force', '--force-local-lock']);
 
 function assertNoUnknownFlags(argv, options = {}) {
   for (let i = 0; i < argv.length; i += 1) {
@@ -94,6 +95,10 @@ if (require.main === module) {
   const repoRoot = process.cwd();
   const argv = process.argv.slice(2);
   const cmd = argv[0];
+  genesis.consumeStoreLockForceLocalFromEnv();
+  if (argv.includes('--force-local-lock')) {
+    genesis.setStoreLockForceLocalCli();
+  }
 
   try {
     if (!cmd || cmd === '--help') {

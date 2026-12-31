@@ -19,7 +19,7 @@
  *   node scripts/genesis-run.js validate-gate <step>
  *   node scripts/genesis-run.js step-complete <name> [--artifacts path,...]
  *   node scripts/genesis-run.js halt <step> <reason>
- *   node scripts/genesis-run.js test [--attempt N] [--remediation]
+ *   node scripts/genesis-run.js test [--attempt N] [--remediation] [--force-local-lock]
  */
 
 const path = require('path');
@@ -537,6 +537,36 @@ function runTests(repoRoot, options = {}) {
   return runTestsInner(repoRoot, options);
 }
 
+function assertGovernedTestFinalizeAllowed(repoRoot, prep) {
+  const gs = genesisState();
+  if (!gs || !prep.governed) return;
+  const activeWi = gs.activeWorkItemId(repoRoot);
+  if (!prep.workItemId || activeWi !== prep.workItemId) {
+    throw new Error('Active work item changed during test run; refused to write qa results');
+  }
+  const wi = gs.readWorkItem(repoRoot, prep.workItemId);
+  if (wi.status === 'completed') {
+    throw new Error('Work item closed during test run; refused to write qa results');
+  }
+  if (wi.halted) {
+    throw new Error('Work item halted during test run; refused to write qa results');
+  }
+  if (prep.runId != null && wi.run_id != null && String(wi.run_id) !== String(prep.runId)) {
+    throw new Error('Run id changed during test run; refused to write qa results');
+  }
+  if (prep.revision != null && wi.revision !== prep.revision) {
+    throw new Error('Work item revision changed during test run; refused to write qa results');
+  }
+  const runConfig = gs.readGovernedRunConfigWithoutRecovery(repoRoot);
+  if (prep.runId != null && runConfig?.run_id != null) {
+    const configRunId = String(runConfig.run_id);
+    const prepRunId = String(prep.runId);
+    if (configRunId !== prepRunId) {
+      throw new Error('Run config run id changed during test run; refused to write qa results');
+    }
+  }
+}
+
 function prepareRunTests(repoRoot, options = {}) {
   const attempt = options.attempt || 1;
   const testCommand = options.testCommand || 'npm test';
@@ -547,21 +577,30 @@ function prepareRunTests(repoRoot, options = {}) {
   const logFile = path.join(path.dirname(resultsPath), `test_attempt_${attempt}.log`);
   const resultsRel = pathRel(repoRoot, resultsPath);
   const gs = genesisState();
-  const activeWi = gs?.activeWorkItemId(repoRoot) ?? null;
-  let results = {
-    command: testCommand,
-    attempts: [],
-    remediation_attempted: false,
-    final_passed: false,
-  };
-  if (gfs.existsSync(repoRoot, resultsRel)) {
-    try {
-      results = JSON.parse(gfs.readFileSync(repoRoot, resultsRel, 'utf-8'));
-    } catch {
-      /* start fresh */
+  const governed = !!(gs && gs.projectWorkflowEngaged(repoRoot));
+  const workItemId = governed ? gs.activeWorkItemId(repoRoot) : null;
+  let runId = null;
+  let revision = null;
+  if (governed && workItemId) {
+    const wi = gs.readWorkItem(repoRoot, workItemId);
+    runId = wi.run_id ?? null;
+    revision = wi.revision;
+    const runConfig = gs.readGovernedRunConfigWithoutRecovery(repoRoot);
+    if (runConfig?.run_id) {
+      runId = runId || runConfig.run_id;
     }
   }
-  return { attempt, testCommand, resultsPath, logFile, resultsRel, activeWi, results };
+  return {
+    attempt,
+    testCommand,
+    resultsPath,
+    logFile,
+    resultsRel,
+    workItemId,
+    governed,
+    runId,
+    revision,
+  };
 }
 
 function executeRunTestsCommand(repoRoot, options, prep) {
@@ -573,16 +612,28 @@ function executeRunTestsCommand(repoRoot, options, prep) {
   });
   const exitCode = result.status ?? 1;
   const output = `${result.stdout || ''}${result.stderr || ''}`;
-  gfs.writeFileSync(repoRoot, pathRel(repoRoot, prep.logFile), output, 'utf-8');
+  if (!prep.governed) {
+    gfs.writeFileSync(repoRoot, pathRel(repoRoot, prep.logFile), output, 'utf-8');
+  }
   return { exitCode, output };
 }
 
 function finalizeRunTests(repoRoot, options, prep, executed) {
   const gs = genesisState();
-  if (gs && prep.activeWi !== gs.activeWorkItemId(repoRoot)) {
-    throw new Error('Active work item changed during test run; refused to write qa results');
+  assertGovernedTestFinalizeAllowed(repoRoot, prep);
+  let results = {
+    command: prep.testCommand,
+    attempts: [],
+    remediation_attempted: false,
+    final_passed: false,
+  };
+  if (gfs.existsSync(repoRoot, prep.resultsRel)) {
+    try {
+      results = JSON.parse(gfs.readFileSync(repoRoot, prep.resultsRel, 'utf-8'));
+    } catch {
+      /* start fresh */
+    }
   }
-  const results = { ...prep.results };
   results.command = prep.testCommand;
   results.attempts.push({
     attempt: prep.attempt,
@@ -593,6 +644,9 @@ function finalizeRunTests(repoRoot, options, prep, executed) {
   results.final_passed = executed.exitCode === 0;
   if (options.remediationAttempted) {
     results.remediation_attempted = true;
+  }
+  if (prep.governed) {
+    gfs.writeFileSync(repoRoot, pathRel(repoRoot, prep.logFile), executed.output, 'utf-8');
   }
   gfs.writeFileSync(repoRoot, prep.resultsRel, `${JSON.stringify(results, null, 2)}\n`, 'utf-8');
   return {
@@ -631,7 +685,7 @@ function printUsage() {
   node scripts/genesis-run.js validate-gate <step>
   node scripts/genesis-run.js step-complete <name> [--artifacts path,...]
   node scripts/genesis-run.js halt <step> <reason>
-  node scripts/genesis-run.js test [--attempt N] [--remediation]
+  node scripts/genesis-run.js test [--attempt N] [--remediation] [--force-local-lock]
   node scripts/genesis-run.js log-decision <phase> <decision> <why> <evidence> <result>
 
 Environment:
@@ -652,6 +706,13 @@ if (require.main === module) {
   const repoRoot = process.cwd();
   const argv = process.argv.slice(2);
   const cmd = argv[0];
+  const gsBoot = genesisState();
+  if (gsBoot?.consumeStoreLockForceLocalFromEnv) {
+    gsBoot.consumeStoreLockForceLocalFromEnv();
+  }
+  if (argv.includes('--force-local-lock') && gsBoot?.setStoreLockForceLocalCli) {
+    gsBoot.setStoreLockForceLocalCli();
+  }
 
   try {
     if (!cmd || cmd === '--help' || cmd === '-h') {
@@ -746,6 +807,10 @@ module.exports = {
   stepComplete,
   haltRun,
   runTests,
+  prepareRunTests,
+  executeRunTestsCommand,
+  finalizeRunTests,
+  assertGovernedTestFinalizeAllowed,
   getStatus,
   readRunConfig,
   writeRunConfig,

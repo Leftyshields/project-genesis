@@ -1,0 +1,180 @@
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const assert = require('assert');
+const test = require('node:test');
+
+const genesis = require('../lib/genesis-state.js');
+const run = require('./genesis-run.js');
+
+function mkdtemp() {
+  return fs.mkdtempSync(path.join(os.tmpdir(), 'pg-run-test-fin-'));
+}
+
+function seedLegacy(root) {
+  fs.mkdirSync(path.join(root, '.ai', 'context'), { recursive: true });
+  fs.writeFileSync(
+    path.join(root, '.ai', 'context', 'run_config.json'),
+    JSON.stringify({
+      run_id: 'run-leg',
+      issue_id: 'EPH-LEG',
+      mode: 'interactive',
+      steps: [{ name: 'postmortem', completed_at: 't', artifacts: [] }],
+    }),
+    'utf-8'
+  );
+  fs.writeFileSync(
+    path.join(root, '.ai', 'context', 'last_capture.md'),
+    '# Issue ID\nEPH-LEG\n',
+    'utf-8'
+  );
+}
+
+function engage(root, wiId) {
+  seedLegacy(root);
+  genesis.initProjectStore(root, { project_id: 'proj_fin' });
+  genesis.migrateLegacyRunConfig(root, { work_item_id: wiId });
+  genesis.updateWorkItem(root, wiId, (d) => ({
+    ...d,
+    run_id: 'run-fin',
+    status: 'active',
+    revision: d.revision + 1,
+  }));
+  genesis.writeRunConfigDerivedCache(root, genesis.readWorkItem(root, wiId), null);
+}
+
+function mockPrepExecute(root, overrides = {}) {
+  const prep = run.prepareRunTests(root, { attempt: 1, testCommand: 'npm test' });
+  const prepMerged = { ...prep, ...overrides };
+  const executed = { exitCode: 0, output: 'ok\n' };
+  return { prep: prepMerged, executed };
+}
+
+test('governed test finalize rejects halt during npm test', () => {
+  const root = mkdtemp();
+  try {
+    engage(root, 'wi_halt');
+    const { prep, executed } = mockPrepExecute(root);
+    genesis.updateWorkItem(root, 'wi_halt', (d) => ({
+      ...d,
+      halted: true,
+      halt_step: 'qa',
+      halt_reason: 'stop',
+      revision: d.revision + 1,
+    }));
+    assert.throws(
+      () => run.finalizeRunTests(root, { remediationAttempted: false }, prep, executed),
+      /halted/
+    );
+    const qaRel = genesis.artifactWritePath(root, 'qa');
+    assert.ok(!fs.existsSync(path.join(root, qaRel)));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('governed test finalize rejects closed work item', () => {
+  const root = mkdtemp();
+  try {
+    engage(root, 'wi_close');
+    const { prep, executed } = mockPrepExecute(root);
+    genesis.updateWorkItem(root, 'wi_close', (d) => ({
+      ...d,
+      status: 'completed',
+      revision: d.revision + 1,
+    }));
+    assert.throws(
+      () => run.finalizeRunTests(root, { remediationAttempted: false }, prep, executed),
+      /closed/
+    );
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('governed test finalize rejects new run id on same work item', () => {
+  const root = mkdtemp();
+  try {
+    engage(root, 'wi_newrun');
+    const { prep, executed } = mockPrepExecute(root);
+    genesis.updateWorkItem(root, 'wi_newrun', (d) => ({
+      ...d,
+      run_id: 'run-other',
+      revision: d.revision + 1,
+    }));
+    assert.throws(
+      () => run.finalizeRunTests(root, { remediationAttempted: false }, prep, executed),
+      /Run id changed/
+    );
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('governed test finalize merges attempts instead of dropping prior results', () => {
+  const root = mkdtemp();
+  try {
+    engage(root, 'wi_merge');
+    const qaRel = genesis.artifactWritePath(root, 'qa');
+    const qaPath = path.join(root, qaRel);
+    fs.mkdirSync(path.dirname(qaPath), { recursive: true });
+    fs.writeFileSync(
+      qaPath,
+      JSON.stringify({
+        command: 'npm test',
+        attempts: [{ attempt: 1, exit_code: 1, passed: false, log_file: 'old.log' }],
+        remediation_attempted: false,
+        final_passed: false,
+      }),
+      'utf-8'
+    );
+    const prep = run.prepareRunTests(root, { attempt: 2, testCommand: 'npm test' });
+    const executed = { exitCode: 0, output: 'pass\n' };
+    genesis.withGenesisStoreLock(root, () =>
+      run.finalizeRunTests(root, { remediationAttempted: false }, prep, executed)
+    );
+    const saved = JSON.parse(fs.readFileSync(qaPath, 'utf-8'));
+    assert.strictEqual(saved.attempts.length, 2);
+    assert.strictEqual(saved.attempts[0].attempt, 1);
+    assert.strictEqual(saved.final_passed, true);
+    const logRel = path.join(path.dirname(qaRel), 'test_attempt_2.log').replace(/\\/g, '/');
+    assert.ok(fs.existsSync(path.join(root, logRel)));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('governed test finalize rejects revision change during npm test', () => {
+  const root = mkdtemp();
+  try {
+    engage(root, 'wi_rev');
+    const prep = run.prepareRunTests(root, { attempt: 1, testCommand: 'npm test' });
+    genesis.updateWorkItem(root, 'wi_rev', (d) => ({ ...d, revision: d.revision + 1 }));
+    const executed = { exitCode: 0, output: 'ok\n' };
+    assert.throws(
+      () => run.finalizeRunTests(root, {}, prep, executed),
+      /revision changed/
+    );
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('governed test finalize rejects active work item switch', () => {
+  const root = mkdtemp();
+  try {
+    engage(root, 'wi_a');
+    genesis.createWorkItem(root, { work_item_id: 'wi_b', work_item_type: 'bug' });
+    const prep = run.prepareRunTests(root, { attempt: 1, testCommand: 'npm test' });
+    genesis.setActiveWorkItem(root, 'wi_b');
+    const executed = { exitCode: 0, output: 'x' };
+    assert.throws(
+      () => run.finalizeRunTests(root, {}, prep, executed),
+      /Active work item changed/
+    );
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
