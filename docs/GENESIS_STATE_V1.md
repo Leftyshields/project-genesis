@@ -22,7 +22,7 @@ node scripts/genesis-state.js start-story <wi> [--mode interactive|autonomous]
 node scripts/genesis-state.js start-one-off <wi> [--mode interactive|autonomous]
 node scripts/genesis-state.js status
 node scripts/genesis-state.js migrate --work-item-id <wi>
-node scripts/genesis-state.js migrate rollback
+node scripts/genesis-state.js migrate rollback [--force]
 node scripts/genesis-state.js clear-halt <wi>
 node scripts/genesis-state.js baseline record --evidence <file>
 ```

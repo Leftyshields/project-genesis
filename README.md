@@ -133,7 +133,7 @@ Genesis can now track a whole project as a backlog of stories. You approve each 
 | **Approving and starting** | An eligible story doesn't start on its own. Run `approve-start`, then `start-story` in the same mode (`interactive` by default). If the story's capture ID, dependencies, or type change, approve it again. One story runs at a time. Approvals are local records and don't verify who gave them. |
 | **Resuming** | Run `start-story` again on the active story to resume it. If it's halted, run `clear-halt` first. Use `start-one-off` to resume bug, design_investigation, or adhoc items. |
 | **One-off work** | Use `start-one-off` for `bug`, `design_investigation`, and `adhoc` items; they do not require backlog approval. |
-| **Migrating** | Run `init-project`, then `migrate --work-item-id <new-id>` to import an existing run. `migrate rollback` undoes it, unless that work item has changed since. |
+| **Migrating** | Run `init-project`, then `migrate --work-item-id <new-id>` to import an existing run. `migrate rollback` undoes it, unless that work item has changed since (use `--force` to roll back anyway). |
 | **Existing workflow** | The original `genesis-run` workflow keeps working, even after `init-project`. Once you migrate or start a story, each story's files live under `.ai/context/genesis/runs/<work_item_id>/`. |
 | **Governed runtime** | The work item record is the source of truth. Genesis rebuilds `run_config.json` from it. |
 
@@ -166,7 +166,7 @@ node scripts/genesis-state.js artifact-path capture
 
 ```bash
 node scripts/genesis-state.js migrate --work-item-id wi_legacy
-node scripts/genesis-state.js migrate rollback
+node scripts/genesis-state.js migrate rollback [--force]
 node scripts/genesis-state.js baseline record --evidence docs/operational_baseline.md
 node scripts/genesis-state.js clear-halt wi_login
 node scripts/genesis-state.js start-one-off wi_bug --mode interactive

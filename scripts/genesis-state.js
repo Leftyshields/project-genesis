@@ -16,7 +16,7 @@
  *   node scripts/genesis-state.js artifact-path <step>
  *   node scripts/genesis-state.js baseline record --evidence <path> [--note text]
  *   node scripts/genesis-state.js migrate --work-item-id <id>
- *   node scripts/genesis-state.js migrate rollback
+ *   node scripts/genesis-state.js migrate rollback [--force]
  *   node scripts/genesis-state.js artifact-path <step>
  */
 
@@ -39,9 +39,8 @@ function usage() {
   node scripts/genesis-state.js artifact-path <step>
   node scripts/genesis-state.js baseline record --evidence <path> [--note text]
   node scripts/genesis-state.js migrate --work-item-id <id>
-  node scripts/genesis-state.js migrate rollback
+  node scripts/genesis-state.js migrate rollback [--force]
 
-Run init-project before migrate when adopting the project store on an existing repo.
 Run init-project before migrate. The legacy workflow keeps working until you migrate or start a story.`);
 }
 
@@ -66,14 +65,20 @@ const KNOWN_FLAGS = new Set([
   '--evidence',
   '--work-item-id',
   '--help',
+  '--force',
 ]);
 
-function assertNoUnknownFlags(argv) {
+const VALUELESS_FLAGS = new Set(['--direct-workflow', '--help', '--force']);
+
+function assertNoUnknownFlags(argv, options = {}) {
   for (let i = 0; i < argv.length; i += 1) {
     const token = argv[i];
     if (!token.startsWith('--')) continue;
+    if (token === '--force' && !options.allowForce) {
+      throw new Error('--force is only allowed with migrate rollback');
+    }
     if (KNOWN_FLAGS.has(token)) {
-      if (['--direct-workflow', '--help'].includes(token)) continue;
+      if (VALUELESS_FLAGS.has(token)) continue;
       if (!argv[i + 1] || argv[i + 1].startsWith('--')) {
         throw new Error(`Missing value for ${token}`);
       }
@@ -94,7 +99,8 @@ if (require.main === module) {
       usage();
       process.exit(cmd ? 0 : 1);
     }
-    assertNoUnknownFlags(argv.slice(1));
+    const allowForce = cmd === 'migrate' && argv[1] === 'rollback';
+    assertNoUnknownFlags(argv.slice(1), { allowForce });
 
     if (cmd === 'init-project') {
       const projectId = parseFlag(argv, '--project-id');
