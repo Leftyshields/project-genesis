@@ -521,23 +521,103 @@ function governedQaInFlightRel(repoRoot, resultsPath) {
     .replace(/\\/g, '/');
 }
 
+const QA_IN_FLIGHT_GRACE_MS = 30_000;
+
 function readGovernedQaInFlight(repoRoot, inFlightRel) {
   if (!gfs.existsSync(repoRoot, inFlightRel)) return null;
   try {
     return JSON.parse(gfs.readFileSync(repoRoot, inFlightRel, 'utf-8'));
   } catch {
-    return null;
+    return { corrupt: true };
   }
 }
 
-function isGovernedQaInFlightOwnerLive(record) {
-  if (!record?.pid) return false;
-  if (record.hostname && record.hostname !== os.hostname()) return true;
+function qaInFlightRecordValid(record) {
+  return !!(
+    record &&
+    !record.corrupt &&
+    record.qaRunId &&
+    record.workItemId &&
+    record.hostname &&
+    Number.isInteger(record.pid) &&
+    record.pid > 0
+  );
+}
+
+function isGovernedQaInFlightOwnerLive(record, _repoRoot) {
+  if (!qaInFlightRecordValid(record)) return false;
+  if (record.hostname !== os.hostname()) {
+    return false;
+  }
   try {
     process.kill(record.pid, 0);
-    return true;
   } catch (err) {
     return err && err.code !== 'ESRCH';
+  }
+  if (record.startTicks != null) {
+    const liveTicks = gfs.readProcessStartTicks(record.pid);
+    if (liveTicks != null) {
+      return String(liveTicks) === String(record.startTicks);
+    }
+  }
+  if (record.startTimeMs != null) {
+    const liveMs = gfs.readProcessStartTimeMs(record.pid);
+    if (liveMs != null) {
+      return Math.abs(liveMs - Number(record.startTimeMs)) <= 2000;
+    }
+  }
+  return true;
+}
+
+function qaInFlightOrphanGraceExceeded(repoRoot, inFlightRel) {
+  try {
+    return Date.now() - gfs.statSync(repoRoot, inFlightRel).mtimeMs > QA_IN_FLIGHT_GRACE_MS;
+  } catch {
+    return false;
+  }
+}
+
+function assertGovernedQaPrepareAllowed(repoRoot, inFlightRel) {
+  if (!gfs.existsSync(repoRoot, inFlightRel)) return;
+  const existing = readGovernedQaInFlight(repoRoot, inFlightRel);
+  if (!existing) return;
+  const grace = qaInFlightOrphanGraceExceeded(repoRoot, inFlightRel);
+  if (!qaInFlightRecordValid(existing)) {
+    if (!grace) {
+      throw new Error(
+        'QA in-flight marker is corrupt or unreadable; wait for the orphan grace period, then delete .qa_in_flight.json manually if it remains. See docs/GENESIS_STATE_V1.md.'
+      );
+    }
+    gfs.unlinkSync(repoRoot, inFlightRel);
+    return;
+  }
+  if (isGovernedQaInFlightOwnerLive(existing, repoRoot)) {
+    throw new Error(
+      'Another QA test run is still running for this work item; wait for it to finish, then retry.'
+    );
+  }
+  if (existing.hostname !== os.hostname() && !genesisState()?.storeLockForceLocalOverride?.(repoRoot)) {
+    throw new Error(
+      `QA in-flight marker belongs to host ${existing.hostname}; use --force-local-lock on a mutating command only after that host is done, or delete .qa_in_flight.json manually.`
+    );
+  }
+  if (!grace) {
+    throw new Error(
+      'QA in-flight marker is stale but still within the orphan grace period; wait, then retry.'
+    );
+  }
+  gfs.unlinkSync(repoRoot, inFlightRel);
+}
+
+function releaseGovernedQaInFlightIfOurs(repoRoot, prep) {
+  if (!prep?.governed || !prep.inFlightRel) return;
+  try {
+    const cur = readGovernedQaInFlight(repoRoot, prep.inFlightRel);
+    if (cur && !cur.corrupt && cur.qaRunId === prep.qaRunId) {
+      gfs.unlinkSync(repoRoot, prep.inFlightRel);
+    }
+  } catch {
+    /* */
   }
 }
 
@@ -559,10 +639,14 @@ function runTests(repoRoot, options = {}) {
   const gs = genesisState();
   if (gs?.projectWorkflowEngaged(repoRoot)) {
     const prep = gs.withGenesisStoreLock(repoRoot, () => prepareRunTests(repoRoot, options));
-    const executed = executeRunTestsCommand(repoRoot, options, prep);
-    return gs.withGenesisStoreLock(repoRoot, () =>
-      finalizeRunTests(repoRoot, options, prep, executed)
-    );
+    try {
+      const executed = executeRunTestsCommand(repoRoot, options, prep);
+      return gs.withGenesisStoreLock(repoRoot, () =>
+        finalizeRunTests(repoRoot, options, prep, executed)
+      );
+    } finally {
+      releaseGovernedQaInFlightIfOurs(repoRoot, prep);
+    }
   }
   return runTestsInner(repoRoot, options);
 }
@@ -627,13 +711,8 @@ function prepareRunTests(repoRoot, options = {}) {
     const persisted = gs.readRunConfigCacheBestEffort(repoRoot, workItemId);
     persistedConfigRunId = persisted?.run_id ?? null;
     inFlightRel = governedQaInFlightRel(repoRoot, resultsPath);
-    const existing = readGovernedQaInFlight(repoRoot, inFlightRel);
-    if (existing) {
-      if (isGovernedQaInFlightOwnerLive(existing)) {
-        throw new Error('Another QA test run is in flight for this work item');
-      }
-      gfs.unlinkSync(repoRoot, inFlightRel);
-    }
+    assertGovernedQaPrepareAllowed(repoRoot, inFlightRel);
+    const startField = gs.storeLockStartFieldForPayload();
     logFile = path.join(path.dirname(resultsPath), `test_run_${qaRunId}.log`);
     gfs.mkdirSync(repoRoot, path.dirname(pathRel(repoRoot, logFile)), { recursive: true });
     gfs.writeFileSync(
@@ -645,6 +724,8 @@ function prepareRunTests(repoRoot, options = {}) {
           startedAt: qaStartedAt,
           pid: process.pid,
           hostname: os.hostname(),
+          startTicks: startField.startTicks,
+          startTimeMs: startField.startTimeMs,
           logRel: pathRel(repoRoot, logFile),
           workItemId,
           attempt,
@@ -907,6 +988,9 @@ module.exports = {
   prepareRunTests,
   executeRunTestsCommand,
   finalizeRunTests,
+  releaseGovernedQaInFlightIfOurs,
+  assertGovernedQaPrepareAllowed,
+  governedQaInFlightRel,
   assertGovernedTestFinalizeAllowed,
   getStatus,
   readRunConfig,

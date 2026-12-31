@@ -4,8 +4,10 @@
 # Genesis store locks and atomic write temps (never commit)
 .genesis/project/.store.lock
 .genesis/project/.store.lock.reclaim
+.genesis/project/.store.lock.reclaim.gen-*
 .genesis/project/.store.lock.tmp-*
 .genesis/project/.store.lock.reclaim.tmp-*
+.genesis/project/.store.lock*.grave-*
 .genesis/project/work_items/.*.lock
 .genesis/project/**/.*.tmp
 

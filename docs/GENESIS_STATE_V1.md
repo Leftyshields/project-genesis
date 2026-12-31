@@ -48,6 +48,10 @@ If you still see `store lock is busy` in the error message:
 
 Do not delete lock files while another genesis command is active.
 
+## Governed QA test runs
+
+Only one QA test run can be in progress for a work item at a time. Each run writes its own log (`test_run_<id>.log`). If you start a second run while the first is still going, Genesis refuses it. Wait for the first run to finish, then retry. If the first run crashed, the next prepare clears a stale marker after the 30-second orphan grace when the owner process is gone on this host. A marker from another host needs `--force-local-lock` on a mutating command after that host is finished, or you may delete `.qa_in_flight.json` under that run's artifacts directory manually.
+
 Example `backlog.json`:
 
 ```json

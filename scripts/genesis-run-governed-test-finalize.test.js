@@ -265,13 +265,108 @@ test('second governed QA prepare refused while first run is in flight', () => {
   try {
     engage(root, 'wi_inflight');
     const prep1 = prepLocked(root, { attempt: 1 });
-    assert.throws(() => prepLocked(root, { attempt: 2 }), /in flight/);
+    assert.throws(() => prepLocked(root, { attempt: 2 }), /still running/);
     genesis.withGenesisStoreLock(root, () =>
       run.finalizeRunTests(root, {}, prep1, { exitCode: 0, output: 'first run\n' })
     );
     const prep2 = prepLocked(root, { attempt: 2 });
     assert.ok(prep2.qaRunId);
     assert.notStrictEqual(prep2.qaRunId, prep1.qaRunId);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('refused governed QA finalize releases in-flight marker when still ours', () => {
+  const root = mkdtemp();
+  try {
+    engage(root, 'wi_fin_marker');
+    const prep = prepLocked(root);
+    genesis.updateWorkItem(root, 'wi_fin_marker', (d) => ({
+      ...d,
+      halted: true,
+      halt_step: 'qa',
+      halt_reason: 'x',
+      revision: d.revision + 1,
+    }));
+    try {
+      genesis.withGenesisStoreLock(root, () =>
+        run.finalizeRunTests(root, {}, prep, { exitCode: 0, output: '' })
+      );
+      assert.fail('expected halt error');
+    } catch (err) {
+      assert.match(String(err.message), /halted/);
+    } finally {
+      run.releaseGovernedQaInFlightIfOurs(root, prep);
+    }
+    assert.ok(!fs.existsSync(path.join(root, prep.inFlightRel)));
+    prepLocked(root, { attempt: 2 });
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('governed QA in-flight marker with reused pid but wrong startTicks is not live', () => {
+  const root = mkdtemp();
+  try {
+    engage(root, 'wi_pid_reuse');
+    const prep1 = prepLocked(root);
+    const inFlightAbs = path.join(root, prep1.inFlightRel);
+    const stale = JSON.parse(fs.readFileSync(inFlightAbs, 'utf-8'));
+    stale.startTicks = '0';
+    stale.startTimeMs = 1;
+    fs.writeFileSync(inFlightAbs, `${JSON.stringify(stale, null, 2)}\n`, 'utf-8');
+    const aged = new Date(Date.now() - 35_000);
+    fs.utimesSync(inFlightAbs, aged, aged);
+    const prep2 = prepLocked(root, { attempt: 2 });
+    assert.ok(prep2.qaRunId);
+    assert.notStrictEqual(prep2.qaRunId, prep1.qaRunId);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('foreign-host QA in-flight marker requires force-local', () => {
+  const root = mkdtemp();
+  try {
+    engage(root, 'wi_foreign_marker');
+    const inFlightRel = run.governedQaInFlightRel(
+      root,
+      path.join(root, genesis.artifactWritePath(root, 'qa'))
+    );
+    fs.mkdirSync(path.dirname(path.join(root, inFlightRel)), { recursive: true });
+    fs.writeFileSync(
+      path.join(root, inFlightRel),
+      `${JSON.stringify(
+        {
+          qaRunId: 'foreign-run',
+          startedAt: Date.now(),
+          pid: 999999,
+          hostname: 'other-host.example',
+          startTicks: '0',
+          workItemId: 'wi_foreign_marker',
+          attempt: 1,
+        },
+        null,
+        2
+      )}\n`,
+      'utf-8'
+    );
+    assert.throws(() => prepLocked(root), /belongs to host/);
+  } finally {
+    genesis.__resetStoreLockForceLocalForTests();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('corrupt QA in-flight marker fails closed before grace', () => {
+  const root = mkdtemp();
+  try {
+    engage(root, 'wi_corrupt_marker');
+    const prep0 = prepLocked(root);
+    const inFlightRel = prep0.inFlightRel;
+    fs.writeFileSync(path.join(root, inFlightRel), 'not-json\n', 'utf-8');
+    assert.throws(() => prepLocked(root), /corrupt or unreadable/);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -287,7 +382,7 @@ test('overlapping governed QA runs keep distinct log paths and results', () => {
       prepLocked(root, { attempt: 2 });
       secondPrepared = true;
     } catch (err) {
-      assert.match(String(err.message), /in flight/);
+      assert.match(String(err.message), /still running/);
     }
     assert.strictEqual(secondPrepared, false);
     genesis.withGenesisStoreLock(root, () =>
