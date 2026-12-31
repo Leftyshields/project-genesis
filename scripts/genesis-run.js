@@ -529,14 +529,11 @@ function qaResultsPath(repoRoot) {
 function runTests(repoRoot, options = {}) {
   const gs = genesisState();
   if (gs?.projectWorkflowEngaged(repoRoot)) {
-    const workItemId = gs.activeWorkItemId(repoRoot);
-    return gs.withGovernedMutation(repoRoot, { kind: 'test', workItemId }, () => {
-      const prep = gs.withGenesisStoreLock(repoRoot, () => prepareRunTests(repoRoot, options));
-      const executed = executeRunTestsCommand(repoRoot, options, prep);
-      return gs.withGenesisStoreLock(repoRoot, () =>
-        finalizeRunTests(repoRoot, options, prep, executed)
-      );
-    });
+    const prep = gs.withGenesisStoreLock(repoRoot, () => prepareRunTests(repoRoot, options));
+    const executed = executeRunTestsCommand(repoRoot, options, prep);
+    return gs.withGenesisStoreLock(repoRoot, () =>
+      finalizeRunTests(repoRoot, options, prep, executed)
+    );
   }
   return runTestsInner(repoRoot, options);
 }
@@ -581,13 +578,34 @@ function assertGovernedTestFinalizeAllowed(repoRoot, prep) {
       throw new Error('Persisted run config run id changed during test run; refused to write qa results');
     }
   }
-  if (
-    prep.qaExecution?.executionId &&
-    wi.qa_execution_id &&
-    wi.qa_execution_id !== prep.qaExecution.executionId
-  ) {
-    throw new Error('QA execution id no longer active; refused to write authoritative qa results');
+}
+
+const QA_RUN_NO_LONGER_CURRENT_MSG =
+  "This QA test run is no longer the current run for this work item. A newer run started or the work item changed, so this result wasn't recorded. Its log is still in its own folder.";
+
+/**
+ * @param {object} gs
+ * @param {object} wi
+ * @param {object} prep
+ * @param {object | null} authoritativeQa
+ */
+function governedQaMayPublishAuthoritative(gs, wi, prep, authoritativeQa) {
+  if (!prep.governed || !prep.qaExecution) return true;
+  const callerId = prep.qaExecution.executionId;
+  if (!callerId) return false;
+  const latestGen = gs.workItemQaLatestGeneration(wi);
+  if (prep.qaExecution.generation <= latestGen) {
+    if (!wi.qa_execution_id) return false;
+    if (wi.qa_execution_id !== callerId) return false;
   }
+  if (
+    authoritativeQa &&
+    authoritativeQa.execution_id === callerId &&
+    Number(authoritativeQa.published_generation) === prep.qaExecution.generation
+  ) {
+    throw new Error('This QA test run already published authoritative results; refused to finalize again');
+  }
+  return true;
 }
 
 function prepareRunTests(repoRoot, options = {}) {
@@ -681,7 +699,17 @@ function finalizeRunTests(repoRoot, options, prep, executed) {
     gfs.writeFileSync(repoRoot, pathRel(repoRoot, prep.logFile), executed.output, 'utf-8');
     const wiNow = gs.readWorkItem(repoRoot, prep.workItemId);
     const latestGen = gs.workItemQaLatestGeneration(wiNow);
-    const superseded = prep.qaExecution.generation < latestGen;
+    let authoritativeQa = null;
+    if (gfs.existsSync(repoRoot, prep.resultsRel)) {
+      try {
+        authoritativeQa = JSON.parse(gfs.readFileSync(repoRoot, prep.resultsRel, 'utf-8'));
+      } catch {
+        authoritativeQa = null;
+      }
+    }
+    const mayPublish = governedQaMayPublishAuthoritative(gs, wiNow, prep, authoritativeQa);
+    const supersededByGeneration = prep.qaExecution.generation < latestGen;
+    const superseded = supersededByGeneration || !mayPublish;
     const executionPayload = {
       ...results,
       execution_id: prep.qaExecution.executionId,
@@ -691,10 +719,11 @@ function finalizeRunTests(repoRoot, options, prep, executed) {
       work_item_revision: prep.qaExecution.reservedAtRevision,
       superseded,
       authoritative: false,
+      publish_refused: !mayPublish && !supersededByGeneration,
     };
     const evidenceResultsRel = path.join(prep.evidenceDirRel, 'test_results.json').replace(/\\/g, '/');
     gs.writeJsonAtomic(repoRoot, path.join(repoRoot, evidenceResultsRel), executionPayload);
-    if (!superseded) {
+    if (mayPublish && !supersededByGeneration) {
       const authoritative = {
         ...results,
         execution_id: prep.qaExecution.executionId,
@@ -704,12 +733,17 @@ function finalizeRunTests(repoRoot, options, prep, executed) {
       };
       gs.writeJsonAtomic(repoRoot, path.join(repoRoot, prep.resultsRel), authoritative);
     }
-    return {
+    const out = {
       exitCode: executed.exitCode,
       passed: executed.exitCode === 0,
       results: superseded ? executionPayload : { ...results, published_generation: prep.qaExecution.generation },
       superseded,
     };
+    if (!mayPublish && !supersededByGeneration) {
+      out.publishRefused = true;
+      out.publishRefusedMessage = QA_RUN_NO_LONGER_CURRENT_MSG;
+    }
+    return out;
   }
   gfs.writeFileSync(repoRoot, prep.resultsRel, `${JSON.stringify(results, null, 2)}\n`, 'utf-8');
   return {
@@ -872,6 +906,8 @@ module.exports = {
   executeRunTestsCommand,
   finalizeRunTests,
   assertGovernedTestFinalizeAllowed,
+  governedQaMayPublishAuthoritative,
+  QA_RUN_NO_LONGER_CURRENT_MSG,
   getStatus,
   readRunConfig,
   writeRunConfig,

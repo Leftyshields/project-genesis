@@ -5,9 +5,12 @@ const path = require('path');
 const os = require('os');
 const assert = require('assert');
 const test = require('node:test');
+const { fork, spawn } = require('child_process');
 
 const genesis = require('../lib/genesis-state.js');
 const run = require('./genesis-run.js');
+const genesisLibPath = path.join(__dirname, '..', 'lib', 'genesis-state.js');
+const sleepChild = path.join(__dirname, 'genesis-run-test-sleep-child.js');
 
 function mkdtemp() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'pg-run-test-fin-'));
@@ -310,18 +313,19 @@ test('older QA execution cannot supersede newer authoritative result (B finishes
     genesis.withGenesisStoreLock(root, () =>
       run.finalizeRunTests(root, {}, prepB, { exitCode: 1, output: 'fail b\n' })
     );
-    assert.throws(
-      () =>
-        genesis.withGenesisStoreLock(root, () =>
-          run.finalizeRunTests(root, {}, prepA, { exitCode: 0, output: 'pass a\n' })
-        ),
-      /execution id no longer active/i
+    genesis.withGenesisStoreLock(root, () =>
+      run.finalizeRunTests(root, {}, prepA, { exitCode: 0, output: 'pass a\n' })
     );
     const qaRel = genesis.artifactWritePath(root, 'qa');
     const authoritative = JSON.parse(fs.readFileSync(path.join(root, qaRel), 'utf-8'));
     assert.strictEqual(authoritative.final_passed, false);
     assert.strictEqual(authoritative.published_generation, prepB.qaExecution.generation);
-    assert.ok(!fs.existsSync(path.join(root, prepA.evidenceDirRel, 'test_results.json')));
+    const aSaved = JSON.parse(
+      fs.readFileSync(path.join(root, prepA.evidenceDirRel, 'test_results.json'), 'utf-8')
+    );
+    assert.strictEqual(aSaved.superseded, true);
+    assert.strictEqual(aSaved.final_passed, true);
+    assert.ok(fs.existsSync(path.join(root, prepA.evidenceDirRel, 'test_run.log')));
     assert.ok(fs.existsSync(path.join(root, prepB.evidenceDirRel, 'test_results.json')));
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
@@ -473,13 +477,11 @@ test('R9 B2: stale QA finalize refused after rollback, remigrate, and newer fail
     genesis.withGenesisStoreLock(root, () =>
       run.finalizeRunTests(root, {}, prepNew, { exitCode: 1, output: 'new fail\n' })
     );
-    assert.throws(
-      () =>
-        genesis.withGenesisStoreLock(root, () =>
-          run.finalizeRunTests(root, {}, prepOld, { exitCode: 0, output: 'stale pass\n' })
-        ),
-      /execution id no longer active/i
+    const staleOut = genesis.withGenesisStoreLock(root, () =>
+      run.finalizeRunTests(root, {}, prepOld, { exitCode: 0, output: 'stale pass\n' })
     );
+    assert.strictEqual(staleOut.publishRefused, true);
+    assert.ok(fs.existsSync(path.join(root, prepOld.evidenceDirRel, 'test_results.json')));
     const effective = genesis.readEffectiveQaResults(root, 'wi_mig');
     assert.strictEqual(effective.final_passed, false);
     assert.strictEqual(effective.published_generation, prepNew.qaExecution.generation);
@@ -529,7 +531,7 @@ test('R9 S4: validate-gate qa invalid when newest run is unfinished', () => {
     prepLocked(root, { attempt: 2 });
     const gate = run.validateStepGate(root, 'qa', { requireOrder: false });
     assert.strictEqual(gate.valid, false);
-    assert.ok(gate.missing.some((m) => /effective|complete|passing/i.test(m)));
+    assert.ok(gate.missing.some((m) => /newest test run/i.test(m)));
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -547,7 +549,7 @@ test('R9 S4: governed qa gate content rejects stale pass when newer run is unfin
     const qaRel = genesis.artifactWritePath(root, 'qa');
     assert.throws(
       () => genesis.validateGovernedStepGateContent(root, 'qa', [qaRel]),
-      /effective/i
+      /newest test run to finish and pass/i
     );
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
@@ -579,6 +581,180 @@ test('R9 S5: new test run refused after QA step is complete', () => {
     );
     const wi = genesis.readWorkItem(root, 'wi_s5');
     assert.strictEqual(wi.qa_latest_generation, prep1.qaExecution.generation);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+function installTestPackage(root, testScript) {
+  fs.writeFileSync(
+    path.join(root, 'package.json'),
+    JSON.stringify(
+      { name: 'pg-qa-test-harness', version: '1.0.0', private: true, scripts: { test: testScript } },
+      null,
+      2
+    )
+  );
+}
+
+function sleepMs(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+test('R10: nested store write during npm test succeeds without holding store lock', () => {
+  const root = mkdtemp();
+  try {
+    engage(root, 'wi_active');
+    const acquireScript = path.join(root, 'acquire-lock-during-test.js');
+    fs.writeFileSync(
+      acquireScript,
+      `'use strict';
+const fs = require('fs');
+const path = require('path');
+const g = require(${JSON.stringify(genesisLibPath)});
+const root = ${JSON.stringify(root)};
+const handle = g.__tryAcquireGenesisStoreLockForTests(root, 5);
+fs.writeFileSync(path.join(root, '.lock_acquired_marker'), '1');
+g.__releaseGenesisStoreLockForTests(root, handle);
+`
+    );
+    installTestPackage(root, 'node acquire-lock-during-test.js');
+    run.runTests(root);
+    assert.ok(fs.existsSync(path.join(root, '.lock_acquired_marker')));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('R10: second governed test prepare during a running npm test completes and newest counts', async () => {
+  const root = mkdtemp();
+  try {
+    engage(root, 'wi_overlap_run');
+    installTestPackage(root, 'node -e "setTimeout(() => process.exit(0), 800)"');
+    const prep1 = prepLocked(root);
+    const npmChild = spawn('npm', ['test'], { cwd: root, stdio: 'ignore', shell: false });
+    await sleepMs(120);
+    const prep2 = prepLocked(root, { attempt: 2 });
+    await new Promise((resolve, reject) => {
+      npmChild.on('exit', () => resolve());
+      npmChild.on('error', reject);
+    });
+    genesis.withGenesisStoreLock(root, () =>
+      run.finalizeRunTests(root, {}, prep1, { exitCode: 0, output: 'first\n' })
+    );
+    genesis.withGenesisStoreLock(root, () =>
+      run.finalizeRunTests(root, {}, prep2, { exitCode: 0, output: 'second\n' })
+    );
+    const qaRel = genesis.artifactWritePath(root, 'qa');
+    const authoritative = JSON.parse(fs.readFileSync(path.join(root, qaRel), 'utf-8'));
+    assert.strictEqual(authoritative.published_generation, prep2.qaExecution.generation);
+    const aEvidence = JSON.parse(
+      fs.readFileSync(path.join(root, prep1.evidenceDirRel, 'test_results.json'), 'utf-8')
+    );
+    assert.strictEqual(aEvidence.superseded, true);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('R10: SIGKILL during npm test leaves no store lock file', async () => {
+  const root = mkdtemp();
+  const lockPath = path.join(root, '.genesis/project/.store.lock');
+  try {
+    engage(root, 'wi_sigkill');
+    installTestPackage(root, 'node -e "setTimeout(() => {}, 120000)"');
+    const child = fork(sleepChild, [root], { stdio: 'ignore' });
+    await sleepMs(400);
+    child.kill('SIGKILL');
+    await sleepMs(200);
+    assert.ok(!fs.existsSync(lockPath));
+  } finally {
+    try {
+      fs.rmSync(root, { recursive: true, force: true });
+    } catch {
+      /* */
+    }
+  }
+});
+
+test('R10: finalize refuses missing caller execution id but keeps evidence', () => {
+  const root = mkdtemp();
+  try {
+    engage(root, 'wi_noid');
+    const prep = prepLocked(root);
+    const noId = {
+      ...prep,
+      qaExecution: { ...prep.qaExecution, executionId: null },
+    };
+    const out = genesis.withGenesisStoreLock(root, () =>
+      run.finalizeRunTests(root, {}, noId, { exitCode: 0, output: 'orphan\n' })
+    );
+    assert.strictEqual(out.publishRefused, true);
+    const qaRel = genesis.artifactWritePath(root, 'qa');
+    assert.ok(!fs.existsSync(path.join(root, qaRel)));
+    assert.ok(fs.existsSync(path.join(root, prep.evidenceDirRel, 'test_results.json')));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('R10: finalize refuses when work item qa_execution_id was cleared but keeps evidence', () => {
+  const root = mkdtemp();
+  try {
+    engage(root, 'wi_clr');
+    const prep = prepLocked(root);
+    const wiClr = genesis.readWorkItem(root, 'wi_clr');
+    genesis.writeWorkItem(root, { ...wiClr, qa_execution_id: null });
+    const out = genesis.withGenesisStoreLock(root, () =>
+      run.finalizeRunTests(root, {}, prep, { exitCode: 0, output: 'cleared\n' })
+    );
+    assert.strictEqual(out.publishRefused, true);
+    assert.ok(fs.existsSync(path.join(root, prep.evidenceDirRel, 'test_run.log')));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('R10: second finalize of the same execution after publish is refused', () => {
+  const root = mkdtemp();
+  try {
+    engage(root, 'wi_dupfin');
+    const prep = prepLocked(root);
+    const executed = { exitCode: 0, output: 'once\n' };
+    genesis.withGenesisStoreLock(root, () =>
+      run.finalizeRunTests(root, {}, prep, executed)
+    );
+    assert.throws(
+      () =>
+        genesis.withGenesisStoreLock(root, () =>
+          run.finalizeRunTests(root, {}, prep, executed)
+        ),
+      /already published authoritative/i
+    );
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('R10: completeGovernedStep qa on incomplete newest generation uses QA incomplete message', () => {
+  const root = mkdtemp();
+  try {
+    engageThroughCodeReview(root, 'wi_qa_msg');
+    const prep1 = prepLocked(root);
+    genesis.withGenesisStoreLock(root, () =>
+      run.finalizeRunTests(root, {}, prep1, { exitCode: 0, output: 'pass\n' })
+    );
+    prepLocked(root, { attempt: 2 });
+    const qaRel = genesis.artifactWritePath(root, 'qa');
+    assert.throws(
+      () =>
+        genesis.completeGovernedStep(root, {
+          stepName: 'qa',
+          gateArtifacts: [qaRel],
+          skipGateCheck: false,
+        }),
+      /newest test run finishes and passes/i
+    );
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
