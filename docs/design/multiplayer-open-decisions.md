@@ -2,7 +2,7 @@
 
 Register of decisions for multiplayer Genesis. **Ratified** and **accepted** decisions are binding as recorded in each section. Other recommendations are suggestions until Brian records a choice.
 
-Review update: ChatGPT's review, accepted by Brian on Dec 30, 2026, reframed D1 and D4, updated several recommendations, added D10 to D17, and set a decision order. D1 is a Working direction with decision type mapping still OPEN. Brian ratified D4 on Dec 30, 2026 (see D4). Brian accepted the recorded recommendations for **D6, D7, D10, D11, D12** on Dec 30, 2026 (see each section). For **D18**, Brian accepted formalization of the **Project Definition** stage on the same date; mechanics and schemas stay OPEN. Other decisions stay OPEN.
+Review update: ChatGPT's review, accepted by Brian on Dec 30, 2026, reframed D1 and D4, updated several recommendations, added D10 to D17, and set a decision order. D1 is a Working direction with decision type mapping still OPEN. Brian ratified D4 on Dec 30, 2026 (see D4). Brian ratified D9 and D15 on Dec 30, 2026. Brian accepted the recorded recommendations for **D6, D7, D10, D11, D12** on Dec 30, 2026 (see each section). For **D18**, Brian accepted formalization of the **Project Definition** stage on the same date; mechanics and schemas stay OPEN. Other decisions stay OPEN.
 
 Related intake: `docs/design/multiplayer-intake.md`. Parent Capture: issue #31.
 
@@ -110,7 +110,7 @@ Ratifying this establishes an architectural constraint without prematurely selec
 
 ### Dependency phases (proposal)
 
-ChatGPT's Dec 30, 2026 guidance proposed grouping the other decisions by dependency rather than deciding everything upfront. The phases are a planning proposal. D4 is ratified; D6, D7, D10, D11 and D12 are accepted with OPEN items noted in each section.
+ChatGPT's Dec 30, 2026 guidance proposed grouping the other decisions by dependency rather than deciding everything upfront. The phases are a planning proposal. D4, D9 and D15 are ratified; D6, D7, D10, D11 and D12 are accepted with OPEN items noted in each section.
 
 | Phase | Decisions | Focus |
 | ----- | --------- | ----- |
@@ -204,7 +204,7 @@ R3 (intake) records that creators must understand mode implications and whether 
 
 ## D9. Who builds and reviews later slices
 
-**Status:** OPEN
+**Status:** RATIFIED (Brian, Dec 30, 2026)
 
 Division of design, implementation, and review work after this intake slice.
 
@@ -218,7 +218,9 @@ Division of design, implementation, and review work after this intake slice.
 
 (d) Coding agent implements, an independent agent reviews, and the creator authorizes material decisions.
 
-**Recommendation** (ChatGPT's review, accepted by Brian on Dec 30, 2026): (d). Earlier recommendation (a) is superseded. Brian left this open in turn 29.
+**Decision** (ratified by Brian on Dec 30, 2026): Option (d). The coding agent implements, an independent agent reviews, and Brian authorizes material decisions.
+
+**Prior recommendation** (ChatGPT's review, accepted by Brian on Dec 30, 2026): (d). Earlier recommendation (a) is superseded. Brian left this open in turn 29.
 
 ---
 
@@ -300,13 +302,15 @@ Related: D1.
 
 ## D15. Migration and upgrades
 
-**Status:** OPEN
+**Status:** RATIFIED (Brian, Dec 30, 2026)
 
 Determines how existing Genesis installations safely adopt new capabilities.
 
-**Options:** To be compared during design.
+**Decision** (ratified by Brian on Dec 30, 2026): Upgrades and migrations must be **non-destructive**, **repeatable**, and **recoverable**. State Foundation v1 ships explicit `migrate` / `migrate rollback` tooling only; a full automatic upgrade mechanism remains deferred.
 
-**Recommendation:** None yet. ChatGPT's review added this decision without recommending an answer.
+**Options for the deferred upgrade mechanism:** To be compared during design.
+
+**Prior recommendation:** None yet for the full upgrade mechanism. ChatGPT's review added this decision without recommending an answer for automation scope.
 
 Related: R4 (intake).
 

@@ -269,9 +269,9 @@ sh scripts/verify-genesis.sh
 
 ## Troubleshooting
 
-### Store lock errors (`.store.lock` / `.store.lock.reclaim`)
+### Store lock errors (`.store.lock`)
 
-If `genesis-state` or `genesis-run` reports that it cannot acquire the store lock and names `.genesis/project/.store.lock` or `.genesis/project/.store.lock.reclaim`, see [Store lock recovery](docs/GENESIS_STATE_V1.md#store-lock-recovery). In short: verify no genesis CLI process is running, delete `.store.lock.reclaim` if present, and remove `.store.lock` only when its recorded owner pid is dead on this host.
+If `genesis-state` or `genesis-run` reports `store lock is busy`, see [Store lock recovery](docs/GENESIS_STATE_V1.md#store-lock-recovery). Usually another Genesis command is still running, so wait for it to finish and retry. If no Genesis command is running on any host, delete `.genesis/project/.store.lock` and any leftover `.genesis/project/.store.lock.reclaim*` or `.genesis/project/.store.lock.tmp-*` files from older versions. Read-only commands such as `status` still work while the store is busy.
 
 ## Documentation
 

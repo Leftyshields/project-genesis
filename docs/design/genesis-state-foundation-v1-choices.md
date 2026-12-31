@@ -46,7 +46,7 @@ Scoped storage uses `path.basename` of each legacy artifact path. v1 assumes the
 
 Gate validation does **not** copy legacy paths into non-migrate work items. Slash commands use `artifact-path` when governed (see `.cursor/commands/` step files).
 
-`migrate rollback` deletes only paths listed in migration state that pass store confinement checks under `.genesis/project/` or `.ai/context/genesis/runs/`.
+`migrate rollback` deletes only paths listed in migration state that pass store confinement checks under `.genesis/project/` or `.ai/context/genesis/runs/`. It does not remove `.ai/context/genesis/governed-qa-history.json`.
 
 ## ChatGPT build review R1 to R8 (PR #36)
 
@@ -98,9 +98,17 @@ Concurrent updates must end at revision **44** (four processes times eight updat
 | 9 Reconcile revisit | Out of v1 scope (D10 contract OPEN) |
 | 10 Epic two stories | `scripts/genesis-state-scenario10.e2e.test.js` |
 
-## D15 migration (OPEN)
+## Store lock recovery (ratified by Brian on 2026-12-31)
 
-v1 provides `migrate`, `migrate rollback`, and `rollbackMigration` only. No automatic upgrade on `genesis-run init`.
+Genesis uses conservative, fail-closed store locking: mutating commands acquire `.genesis/project/.store.lock` exclusively via temp plus `link()` and never delete an existing lock automatically. Operators recover manually after all writers stop. This revises the earlier hardening goal of automatic abandonment recovery. It does not change D4, D11, or D15. Fencing tokens remain deferred to D13; OS-level file locks may be considered later.
+
+## D15 migration (RATIFIED, Brian 2026-12-30)
+
+v1 provides `migrate`, `migrate rollback`, and `rollbackMigration` only. Migrations must be non-destructive, repeatable, and recoverable. No automatic upgrade on `genesis-run init` (full upgrade mechanism deferred).
+
+## D9 implementation ownership (RATIFIED, Brian 2026-12-30)
+
+The coding agent implements, an independent agent reviews, and Brian authorizes material decisions.
 
 ## Approvals and D14
 

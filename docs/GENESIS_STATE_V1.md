@@ -8,7 +8,7 @@ Genesis can now track a whole project as a backlog of stories. You approve each 
 - Scoped runs under `.ai/context/genesis/runs/<work_item_id>/` when governance is engaged
 - Legacy single-run workflow under `.ai/context/run_config.json` until you migrate or `start-story`
 - CLI: `node scripts/genesis-state.js` (run with no args for usage)
-- Nine-step pipeline unchanged; for governed runs use `artifact-path <step>` for every step except `execute_plan` and `postmortem` (postmortem returns two scoped paths as JSON)
+- Nine-step pipeline unchanged; when workflow governance is engaged use `artifact-path <step>` for every step except `execute_plan` and `postmortem` (postmortem returns two scoped paths as JSON)
 
 ## Quick commands
 
@@ -31,15 +31,27 @@ When governance is engaged, `status` can also repair derived state. It rebuilds 
 
 ## Store lock recovery
 
-Genesis uses `.genesis/project/.store.lock` (exclusive store lock) and, briefly during dead-pid reclaim, `.genesis/project/.store.lock.reclaim`. Both are gitignored and must not be committed.
+Genesis uses a single exclusive store lock file at `.genesis/project/.store.lock`. Mutating commands create the lock in one safe step. If the lock file already exists, Genesis **refuses** the mutation. It never deletes or reclaims an existing lock automatically, no matter how old the file is, whether the pid looks dead, or which host wrote it. An unavailable store is better than a corrupted store.
 
-If commands fail with a store lock error naming those files:
+While the lock is busy, read-only inspection (`status`, `eligible`, and `artifact-path`) still works and does not write recovery files or change lock state. `validate-gate` exits with a busy error like mutating commands.
 
-1. Confirm no `genesis-state` or `genesis-run` process is still running, for example with `ps` and your process list.
-2. Delete `.genesis/project/.store.lock.reclaim` if it exists.
-3. If `.genesis/project/.store.lock` exists, read the pid on the first line. Only delete that lock file when that pid is not running on this machine (a dead pid).
+**Lock file format (informational):** Normal locks use four lines: pid, hostname, token (hex), then process start time (clock ticks on Linux, milliseconds elsewhere). Legacy locks may have only pid and hostname. Busy errors include whatever could be read safely for operators.
 
-Do not delete lock files while another genesis command is active.
+**Manual recovery** when you see `store lock is busy`:
+
+1. Stop every `genesis-state` and `genesis-run` process on **every** host that uses this repository. Make sure nothing new starts.
+2. Check that the process ID in the error is no longer running on the host it names.
+3. Delete `.genesis/project/.store.lock` only after step 1.
+4. Optionally remove leftover files from older Genesis versions in the same directory: `.genesis/project/.store.lock.reclaim`, `.genesis/project/.store.lock.reclaim.gen-*`, and `.genesis/project/.store.lock.tmp-*`. Leftover temp files from a crashed acquire never block a new acquire; you may ignore them or delete them after the holder is stopped.
+5. Retry your command.
+
+Do not delete the lock while a Genesis command that changes state is still running.
+
+## QA test runs with run IDs
+
+Each `genesis-run test` run gets its own ID and a run number when it starts. Its log and results are saved in their own folder, `.ai/context/genesis/runs/<work_item_id>/artifacts/qa_exec_<execution_id>/`, so runs never overwrite each other. You can start more than one run while QA is still in progress. Only the newest run's result counts. An older run keeps its evidence but can't replace a newer result. If the newest run never finishes, QA stays incomplete, even if an older run passed, and Genesis won't let the work item move on. Once the QA step is complete, new test runs are refused. QA results saved before this change have no run number or ID. They still count the way they always did until the first new `genesis-run test` run starts anywhere in this repository. After that, older results stop counting for every work item, even after a rollback, so run a new test if you need a passing result.
+
+Genesis remembers that new test runs have started in `.ai/context/genesis/governed-qa-history.json` and in the per-run folders under `.ai/context/genesis/runs/<work_item_id>/artifacts/qa_exec_<execution_id>/`. Don't delete them. Commands like `git clean -fdX` remove them, and an older result could then count again. If the history file is damaged, the QA gate refuses older results. Run `genesis-run test` to start fresh. Genesis keeps the damaged file as `.ai/context/genesis/governed-qa-history.corrupt-<timestamp>.json`.
 
 Example `backlog.json`:
 

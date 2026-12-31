@@ -22,6 +22,8 @@
  *   node scripts/genesis-run.js test [--attempt N] [--remediation]
  */
 
+const crypto = require('crypto');
+const os = require('os');
 const path = require('path');
 const gfs = require('../lib/genesis-fs.js');
 const { spawnSync } = require('child_process');
@@ -510,7 +512,6 @@ function haltRun(repoRoot, step, reason) {
   return config;
 }
 
-/** @param {string} repoRoot */
 function qaResultsPath(repoRoot) {
   const gs = genesisState();
   if (gs?.activeWorkItemId(repoRoot)) {
@@ -526,62 +527,356 @@ function qaResultsPath(repoRoot) {
  * @param {{ attempt?: number, remediationAttempted?: boolean, testCommand?: string }} options
  */
 function runTests(repoRoot, options = {}) {
-  return withGovernedStoreLock(repoRoot, () => runTestsInner(repoRoot, options));
+  const gs = genesisState();
+  if (gs?.projectWorkflowEngaged(repoRoot)) {
+    const prep = gs.withGenesisStoreLock(repoRoot, () => prepareRunTests(repoRoot, options));
+    const executed = executeRunTestsCommand(repoRoot, options, prep);
+    return gs.withGenesisStoreLock(repoRoot, () =>
+      finalizeRunTests(repoRoot, options, prep, executed)
+    );
+  }
+  return runTestsInner(repoRoot, options);
 }
 
-function runTestsInner(repoRoot, options = {}) {
+function assertGovernedTestFinalizeAllowed(repoRoot, prep) {
+  const gs = genesisState();
+  if (!gs || !prep.governed) return;
+  const activeWi = gs.activeWorkItemId(repoRoot);
+  if (!prep.workItemId || activeWi !== prep.workItemId) {
+    throw new Error('Active work item changed during test run; refused to write qa results');
+  }
+  const wi = gs.readWorkItem(repoRoot, prep.workItemId);
+  if (wi.status === 'completed') {
+    throw new Error('Work item closed during test run; refused to write qa results');
+  }
+  if (wi.halted) {
+    throw new Error('Work item halted during test run; refused to write qa results');
+  }
+  if (
+    prep.workItemRunId != null &&
+    wi.run_id != null &&
+    String(wi.run_id) !== String(prep.workItemRunId)
+  ) {
+    throw new Error('Run id changed during test run; refused to write qa results');
+  }
+  if (prep.revision != null && wi.revision !== prep.revision) {
+    const qaOnly =
+      prep.qaExecution &&
+      wi.revision >= prep.revision &&
+      wi.qa_latest_generation != null &&
+      wi.qa_latest_generation - prep.qaExecution.generation === wi.revision - prep.revision;
+    if (!qaOnly) {
+      throw new Error('Work item revision changed during test run; refused to write qa results');
+    }
+  }
+  if (prep.persistedConfigRunId != null) {
+    const persisted = gs.readRunConfigCacheBestEffort(repoRoot, prep.workItemId);
+    if (
+      !persisted?.run_id ||
+      String(persisted.run_id) !== String(prep.persistedConfigRunId)
+    ) {
+      throw new Error('Persisted run config run id changed during test run; refused to write qa results');
+    }
+  }
+}
+
+const QA_RUN_NO_LONGER_CURRENT_MSG =
+  "This QA test run is no longer the current run for this work item. A newer run started or the work item changed, so this result wasn't recorded. Its log is still in its own folder.";
+
+const QA_ALREADY_RECORDED_MSG =
+  "This QA test run's result is already recorded; nothing to finalize.";
+
+const QA_INTERRUPTED_FINALIZE_MSG =
+  "This QA test run didn't finish recording its result. Start a new test run.";
+
+const QA_SUPERSEDED_ALREADY_RECORDED_MSG =
+  "This QA test run's result was already recorded, and a newer run has since replaced it; nothing to finalize.";
+
+/**
+ * @param {string} repoRoot
+ * @param {object} prep
+ */
+function assertQaExecutionEvidenceNotFinalized(repoRoot, prep) {
+  if (!prep.governed || !prep.evidenceDirRel) return;
+  const gs = genesisState();
+  const logRel = pathRel(repoRoot, prep.logFile);
+  const evidenceResultsRel = path
+    .join(prep.evidenceDirRel, 'test_results.json')
+    .replace(/\\/g, '/');
+  const logExists = gfs.existsSync(repoRoot, logRel);
+  const resultsExists = gfs.existsSync(repoRoot, evidenceResultsRel);
+  const wi =
+    gs && prep.workItemId ? gs.readWorkItem(repoRoot, prep.workItemId) : null;
+  const isCurrentReservation =
+    wi &&
+    prep.qaExecution &&
+    gs.qaExecutionMatchesWorkItemReservation(wi, prep.qaExecution);
+  const auth =
+    gs && prep.workItemId ? gs.readQaResultsJson(repoRoot, prep.workItemId) : null;
+  const authPublishedForThisRun =
+    auth &&
+    prep.qaExecution &&
+    auth.execution_id === prep.qaExecution.executionId &&
+    Number(auth.published_generation) === prep.qaExecution.generation;
+
+  if (authPublishedForThisRun) {
+    throw new Error(QA_ALREADY_RECORDED_MSG);
+  }
+
+  if (!isCurrentReservation) {
+    const hadEvidence = logExists || resultsExists;
+    if (!hadEvidence) {
+      return;
+    }
+    const fullEvidence = logExists && resultsExists;
+    const newerAuthoritativePublished =
+      auth &&
+      prep.qaExecution &&
+      auth.execution_id &&
+      auth.execution_id !== prep.qaExecution.executionId;
+    if (fullEvidence && newerAuthoritativePublished) {
+      throw new Error(QA_SUPERSEDED_ALREADY_RECORDED_MSG);
+    }
+    throw new Error(QA_RUN_NO_LONGER_CURRENT_MSG);
+  }
+
+  if (logExists && !resultsExists) {
+    throw new Error(QA_INTERRUPTED_FINALIZE_MSG);
+  }
+  if (logExists && resultsExists) {
+    throw new Error(QA_INTERRUPTED_FINALIZE_MSG);
+  }
+  if (resultsExists) {
+    throw new Error(QA_INTERRUPTED_FINALIZE_MSG);
+  }
+}
+
+/**
+ * @param {string} repoRoot
+ * @param {string} rel
+ * @param {string} data
+ */
+function writeGovernedQaFileExclusive(repoRoot, rel, data) {
+  try {
+    gfs.writeFileSync(repoRoot, rel, data, { flag: 'wx' });
+  } catch (err) {
+    if (err && err.code === 'EEXIST') {
+      throw new Error(QA_ALREADY_RECORDED_MSG);
+    }
+    throw err;
+  }
+}
+
+/**
+ * @param {string} repoRoot
+ * @param {string} finalRel
+ * @param {string} data
+ */
+let governedQaEvidenceWriteTestHooks = null;
+
+/** @param {object | null} hooks */
+function __setGovernedQaEvidenceWriteTestHooksForTests(hooks) {
+  governedQaEvidenceWriteTestHooks = hooks;
+}
+
+function writeGovernedQaEvidenceResultsHardLink(repoRoot, finalRel, data) {
+  const tempRel = `${finalRel}.tmp-${process.pid}-${Date.now()}`;
+  writeGovernedQaFileExclusive(repoRoot, tempRel, data);
+  try {
+    gfs.linkSync(repoRoot, tempRel, finalRel);
+    if (governedQaEvidenceWriteTestHooks?.afterHardLink) {
+      governedQaEvidenceWriteTestHooks.afterHardLink(repoRoot, tempRel, finalRel);
+    }
+  } catch (err) {
+    try {
+      gfs.unlinkSync(repoRoot, tempRel);
+    } catch {
+      /* */
+    }
+    if (err && err.code === 'EEXIST') {
+      throw new Error(QA_ALREADY_RECORDED_MSG);
+    }
+    throw err;
+  }
+  try {
+    gfs.unlinkSync(repoRoot, tempRel);
+  } catch {
+    /* */
+  }
+}
+
+/**
+ * @param {object} gs
+ * @param {object} wi
+ * @param {object} prep
+ */
+function governedQaMayPublishAuthoritative(gs, wi, prep) {
+  if (!prep.governed || !prep.qaExecution) return true;
+  return gs.qaExecutionMatchesWorkItemReservation(wi, prep.qaExecution);
+}
+
+/**
+ * @param {object} result
+ */
+function resolveRunTestsProcessExitCode(result) {
+  if (result.publishRefused || result.superseded) return 1;
+  return result.passed ? 0 : 1;
+}
+
+function prepareRunTests(repoRoot, options = {}) {
   const attempt = options.attempt || 1;
   const testCommand = options.testCommand || 'npm test';
   if (testCommand !== 'npm test') {
     throw new Error('Only "npm test" is supported for testCommand');
   }
-
   const resultsPath = qaResultsPath(repoRoot);
-  const logFile = path.join(path.dirname(resultsPath), `test_attempt_${attempt}.log`);
-  gfs.mkdirSync(repoRoot, path.dirname(pathRel(repoRoot, logFile)), { recursive: true });
+  const resultsRel = pathRel(repoRoot, resultsPath);
+  const gs = genesisState();
+  const governed = !!(gs && gs.projectWorkflowEngaged(repoRoot));
+  const workItemId = governed ? gs.activeWorkItemId(repoRoot) : null;
+  let workItemRunId = null;
+  let persistedConfigRunId = null;
+  let revision = null;
+  let qaExecution = null;
+  let logFile = path.join(path.dirname(resultsPath), `test_attempt_${attempt}.log`);
+  let evidenceDirRel = null;
+  if (governed && workItemId) {
+    gs.assertGovernedMutationAllowed(repoRoot, { kind: 'test', workItemId });
+    const wi = gs.readWorkItem(repoRoot, workItemId);
+    workItemRunId = wi.run_id ?? null;
+    const persisted = gs.readRunConfigCacheBestEffort(repoRoot, workItemId);
+    persistedConfigRunId = persisted?.run_id ?? null;
+    qaExecution = gs.reserveGovernedQaExecution(repoRoot, workItemId);
+    revision = qaExecution.revision;
+    evidenceDirRel = gs.scopedQaExecutionDirRel(workItemId, qaExecution.executionId);
+    gfs.mkdirSync(repoRoot, evidenceDirRel, { recursive: true });
+    logFile = path.join(repoRoot, evidenceDirRel, 'test_run.log');
+  }
+  return {
+    attempt,
+    testCommand,
+    resultsPath,
+    logFile,
+    resultsRel,
+    workItemId,
+    governed,
+    workItemRunId,
+    persistedConfigRunId,
+    revision,
+    qaExecution,
+    evidenceDirRel,
+  };
+}
 
+function executeRunTestsCommand(repoRoot, options, prep) {
+  gfs.mkdirSync(repoRoot, path.dirname(pathRel(repoRoot, prep.logFile)), { recursive: true });
   const result = spawnSync('npm', ['test'], {
     cwd: repoRoot,
     encoding: 'utf-8',
     shell: false,
   });
-
   const exitCode = result.status ?? 1;
   const output = `${result.stdout || ''}${result.stderr || ''}`;
-  gfs.writeFileSync(repoRoot, pathRel(repoRoot, logFile), output, 'utf-8');
+  if (!prep.governed) {
+    gfs.writeFileSync(repoRoot, pathRel(repoRoot, prep.logFile), output, 'utf-8');
+  }
+  return { exitCode, output };
+}
 
-  /** @type {{ command: string, attempts: object[], remediation_attempted: boolean, final_passed: boolean }} */
+function finalizeRunTests(repoRoot, options, prep, executed) {
+  const gs = genesisState();
+  assertGovernedTestFinalizeAllowed(repoRoot, prep);
+  if (prep.governed && prep.qaExecution && prep.evidenceDirRel) {
+    assertQaExecutionEvidenceNotFinalized(repoRoot, prep);
+  }
   let results = {
-    command: testCommand,
+    command: prep.testCommand,
     attempts: [],
     remediation_attempted: false,
     final_passed: false,
   };
-
-  const resultsRel = pathRel(repoRoot, resultsPath);
-  if (gfs.existsSync(repoRoot, resultsRel)) {
+  if (gfs.existsSync(repoRoot, prep.resultsRel)) {
     try {
-      results = JSON.parse(gfs.readFileSync(repoRoot, resultsRel, 'utf-8'));
+      results = JSON.parse(gfs.readFileSync(repoRoot, prep.resultsRel, 'utf-8'));
     } catch {
       /* start fresh */
     }
   }
-
-  results.command = testCommand;
+  if (!Array.isArray(results.attempts)) {
+    results.attempts = [];
+  }
+  results.command = prep.testCommand;
   results.attempts.push({
-    attempt,
-    exit_code: exitCode,
-    passed: exitCode === 0,
-    log_file: path.relative(repoRoot, logFile),
+    attempt: prep.attempt,
+    exit_code: executed.exitCode,
+    passed: executed.exitCode === 0,
+    log_file: path.relative(repoRoot, prep.logFile),
   });
-  results.final_passed = exitCode === 0;
+  results.final_passed = executed.exitCode === 0;
   if (options.remediationAttempted) {
     results.remediation_attempted = true;
   }
+  if (prep.governed && prep.qaExecution && prep.evidenceDirRel) {
+    const wiNow = gs.readWorkItem(repoRoot, prep.workItemId);
+    const mayPublish = governedQaMayPublishAuthoritative(gs, wiNow, prep);
+    const logRel = pathRel(repoRoot, prep.logFile);
+    const evidenceResultsRel = path
+      .join(prep.evidenceDirRel, 'test_results.json')
+      .replace(/\\/g, '/');
+    const superseded = !mayPublish;
+    const executionPayload = {
+      ...results,
+      execution_id: prep.qaExecution.executionId,
+      generation: prep.qaExecution.generation,
+      work_item_id: prep.workItemId,
+      run_id: prep.qaExecution.runId,
+      work_item_revision: prep.qaExecution.reservedAtRevision,
+      superseded,
+      authoritative: false,
+      publish_refused: !mayPublish,
+    };
+    writeGovernedQaFileExclusive(repoRoot, logRel, executed.output);
+    writeGovernedQaEvidenceResultsHardLink(
+      repoRoot,
+      evidenceResultsRel,
+      `${JSON.stringify(executionPayload, null, 2)}\n`
+    );
+    if (mayPublish) {
+      const authoritative = {
+        ...results,
+        execution_id: prep.qaExecution.executionId,
+        published_generation: prep.qaExecution.generation,
+        work_item_id: prep.workItemId,
+        run_id: prep.qaExecution.runId,
+      };
+      gs.writeJsonAtomic(repoRoot, path.join(repoRoot, prep.resultsRel), authoritative);
+    }
+    const out = {
+      exitCode: executed.exitCode,
+      passed: executed.exitCode === 0,
+      results: superseded
+        ? executionPayload
+        : { ...results, published_generation: prep.qaExecution.generation },
+      superseded,
+    };
+    if (!mayPublish) {
+      out.publishRefused = true;
+      out.publishRefusedMessage = QA_RUN_NO_LONGER_CURRENT_MSG;
+    }
+    return out;
+  }
+  gfs.writeFileSync(repoRoot, prep.resultsRel, `${JSON.stringify(results, null, 2)}\n`, 'utf-8');
+  return {
+    exitCode: executed.exitCode,
+    passed: executed.exitCode === 0,
+    results,
+  };
+}
 
-  gfs.writeFileSync(repoRoot, resultsRel, `${JSON.stringify(results, null, 2)}\n`, 'utf-8');
-
-  return { exitCode, passed: exitCode === 0, results };
+function runTestsInner(repoRoot, options = {}) {
+  const prep = prepareRunTests(repoRoot, options);
+  const executed = executeRunTestsCommand(repoRoot, options, prep);
+  return finalizeRunTests(repoRoot, options, prep, executed);
 }
 
 /** @param {string} repoRoot */
@@ -628,8 +923,13 @@ if (require.main === module) {
   const repoRoot = process.cwd();
   const argv = process.argv.slice(2);
   const cmd = argv[0];
-
   try {
+    if (argv.includes('--force-local-lock')) {
+      throw new Error(
+        '--force-local-lock is no longer supported; follow manual store lock recovery in docs/GENESIS_STATE_V1.md#store-lock-recovery'
+      );
+    }
+
     if (!cmd || cmd === '--help' || cmd === '-h') {
       printUsage();
       process.exit(cmd ? 0 : 1);
@@ -706,7 +1006,10 @@ if (require.main === module) {
         remediationAttempted: argv.includes('--remediation'),
       });
       console.log(JSON.stringify(result.results, null, 2));
-      process.exit(result.passed ? 0 : 1);
+      if (result.publishRefusedMessage) {
+        console.error(result.publishRefusedMessage);
+      }
+      process.exit(resolveRunTestsProcessExitCode(result));
     } else {
       throw new Error(`Unknown command: ${cmd}`);
     }
@@ -722,6 +1025,16 @@ module.exports = {
   stepComplete,
   haltRun,
   runTests,
+  prepareRunTests,
+  executeRunTestsCommand,
+  finalizeRunTests,
+  assertGovernedTestFinalizeAllowed,
+  governedQaMayPublishAuthoritative,
+  resolveRunTestsProcessExitCode,
+  QA_RUN_NO_LONGER_CURRENT_MSG,
+  QA_ALREADY_RECORDED_MSG,
+  QA_INTERRUPTED_FINALIZE_MSG,
+  QA_SUPERSEDED_ALREADY_RECORDED_MSG,
   getStatus,
   readRunConfig,
   writeRunConfig,
@@ -745,4 +1058,5 @@ module.exports = {
   RUN_CONFIG_FILE,
   TEST_RESULTS_FILE,
   DECISIONS_REL,
+  __setGovernedQaEvidenceWriteTestHooksForTests,
 };

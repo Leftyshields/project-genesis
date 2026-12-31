@@ -17,6 +17,7 @@
  *   node scripts/genesis-state.js baseline record --evidence <path> [--note text]
  *   node scripts/genesis-state.js migrate --work-item-id <id>
  *   node scripts/genesis-state.js migrate rollback [--force]
+ *
  *   node scripts/genesis-state.js artifact-path <step>
  */
 
@@ -94,12 +95,22 @@ if (require.main === module) {
   const repoRoot = process.cwd();
   const argv = process.argv.slice(2);
   const cmd = argv[0];
-
   try {
+    if (argv.includes('--force-local-lock')) {
+      throw new Error(
+        '--force-local-lock is no longer supported; follow manual store lock recovery in docs/GENESIS_STATE_V1.md#store-lock-recovery'
+      );
+    }
     if (!cmd || cmd === '--help') {
       usage();
       process.exit(cmd ? 0 : 1);
     }
+  } catch (err) {
+    console.error(err.message);
+    process.exit(1);
+  }
+
+  try {
     const allowForce = cmd === 'migrate' && argv[1] === 'rollback';
     assertNoUnknownFlags(argv.slice(1), { allowForce });
 

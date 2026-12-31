@@ -116,9 +116,10 @@ test('R3: failed QA flow allows postmortem with failed delivery and blocks depen
     const qaRel = genesis.scopedArtifactRel('wi_a', '.ai/context/test_results.json');
     const qaJson = JSON.parse(fs.readFileSync(path.join(root, qaRel), 'utf-8'));
     assert.strictEqual(qaJson.final_passed, false);
-    const logRel = path
-      .join(path.dirname(qaRel), 'test_attempt_1.log')
-      .replace(/\\/g, '/');
+    const logRel = qaJson.attempts[0]?.log_file;
+    assert.ok(logRel, 'QA results must record a log file path');
+    assert.strictEqual(path.basename(logRel), 'test_run.log');
+    assert.ok(logRel.includes('qa_exec_'));
     assert.ok(fs.existsSync(path.join(root, logRel)), 'QA log must be scoped with test results');
 
     assert.throws(() => {
