@@ -122,8 +122,6 @@ For real-world workflow examples and common mistakes, see [Workflow Course](docs
 
 Genesis can now track a whole project as a backlog of stories. You approve each story before it starts, and Genesis keeps each story's progress and files separate. This version runs locally for one creator. See [Genesis State v1](docs/GENESIS_STATE_V1.md) for a short reference, or the [design docs](https://github.com/Leftyshields/project-genesis/tree/main/docs/design) for the full plan.
 
-Instantiated apps ship [docs/GENESIS_STATE_V1.md](docs/GENESIS_STATE_V1.md) beside your project copy of this README.
-
 ### Working now
 
 | Topic | Behavior |
@@ -134,8 +132,10 @@ Instantiated apps ship [docs/GENESIS_STATE_V1.md](docs/GENESIS_STATE_V1.md) besi
 | **Dependencies** | Add dependencies with `--depends-on`. A story is eligible only after each dependency is complete and passed QA. Lower `priority` numbers come first. |
 | **Approving and starting** | An eligible story doesn't start on its own. Run `approve-start`, then `start-story` in the same mode (`interactive` by default). If the story's capture ID, dependencies, or type change, approve it again. One story runs at a time. Approvals are local records and don't verify who gave them. |
 | **Resuming** | Run `start-story` again on the active story to resume it. If it's halted, run `clear-halt` first. Use `start-one-off` to resume bug, design_investigation, or adhoc items. |
+| **One-off work** | Use `start-one-off` for `bug`, `design_investigation`, and `adhoc` items; they do not require backlog approval. |
+| **Migrating** | Run `init-project`, then `migrate --work-item-id <new-id>` to import an existing run. `migrate rollback` undoes it, unless that work item has changed since. |
 | **Existing workflow** | The original `genesis-run` workflow keeps working, even after `init-project`. Once you migrate or start a story, each story's files live under `.ai/context/genesis/runs/<work_item_id>/`. |
-| **Governed runtime** | In governed mode the work item is authoritative. `run_config.json` under each run is a derived cache rebuilt from the work item on read and after every transition under one store lock. |
+| **Governed runtime** | The work item record is the source of truth. Genesis rebuilds `run_config.json` from it. |
 
 Example `backlog.json` (save as `backlog.json` in your repo root):
 

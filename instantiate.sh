@@ -169,6 +169,10 @@ fi
 # Create empty .ai/context/ for workflow (e.g. /capture_issue)
 mkdir -p "$TARGET/.ai/context"
 
+if [ -d "$TARGET/.genesis" ] && [ -z "$(ls -A "$TARGET/.genesis" 2>/dev/null)" ]; then
+  rmdir "$TARGET/.genesis" 2>/dev/null || true
+fi
+
 echo "Copy complete: $TARGET"
 
 # Optional verification (see .cursor/skills/verify)

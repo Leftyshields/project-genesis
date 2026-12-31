@@ -21,6 +21,8 @@ function mkdtemp() {
 test('cleanCell strips tabs and prefixes formula chars', () => {
   assert.strictEqual(cleanCell('=1+1'), "'=1+1");
   assert.strictEqual(cleanCell('ok'), 'ok');
+  assert.strictEqual(cleanCell('a\rb'), 'a b');
+  assert.strictEqual(cleanCell('a\u2028b'), 'a b');
 });
 
 test('appendDecisionRow creates TSV with header', () => {
@@ -42,6 +44,24 @@ test('appendRunStartRow uses start phase', () => {
     const content = fs.readFileSync(decisionsPath(root), 'utf-8');
     assert.ok(content.includes('\tstart\t'));
     assert.ok(content.includes('run_id:run-abc'));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('decision log dedup is per work item and run', () => {
+  const { logStepComplete, decisionLogContainsStep, decisionsPath } = require('./decision-log.js');
+  const root = mkdtemp();
+  try {
+    logStepComplete(root, 'capture', ['a.md'], { work_item_id: 'wi_1', run_id: 'run-1' });
+    logStepComplete(root, 'capture', ['b.md'], { work_item_id: 'wi_2', run_id: 'run-2' });
+    assert.ok(decisionLogContainsStep(root, 'capture', { work_item_id: 'wi_1', run_id: 'run-1' }));
+    assert.ok(decisionLogContainsStep(root, 'capture', { work_item_id: 'wi_2', run_id: 'run-2' }));
+    const rows = fs
+      .readFileSync(decisionsPath(root), 'utf-8')
+      .split('\n')
+      .filter((l) => l.includes('completed genesis step capture'));
+    assert.strictEqual(rows.length, 2);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

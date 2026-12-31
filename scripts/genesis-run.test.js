@@ -23,6 +23,7 @@ const {
   TEST_RESULTS_FILE,
   DECISIONS_REL,
   STEP_ORDER,
+  effectiveStepArtifacts,
 } = require('./genesis-run.js');
 
 const repoRoot = path.join(__dirname, '..');
@@ -350,6 +351,104 @@ test('R5: custom artifacts cannot skip required gate files', () => {
     const merged = mergeGateArtifacts('capture', ['.ai/context/decoy.md']);
     assert.ok(merged.includes('.ai/context/last_capture.md'));
     assert.throws(() => stepComplete(root, 'capture', ['.ai/context/decoy.md']), /Step gate failed/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+function writeGovernedGateStubs(root, stepName) {
+  const arts = effectiveStepArtifacts(root, stepName);
+  for (const rel of arts) {
+    const full = path.join(root, rel);
+    fs.mkdirSync(path.dirname(full), { recursive: true });
+    if (rel.endsWith('test_results.json')) {
+      fs.writeFileSync(full, JSON.stringify({ final_passed: true }), 'utf-8');
+    } else if (rel.includes('last_capture')) {
+      fs.writeFileSync(full, `# Issue ID\nEPH-TEST-001\n\nSubstantive capture body for gate.\n`, 'utf-8');
+    } else {
+      fs.writeFileSync(full, '# Section\n\nSubstantive artifact body for governed gate check.\n', 'utf-8');
+    }
+  }
+}
+
+function setupGovernedLegacyRun(root) {
+  const genesis = require('../lib/genesis-state.js');
+  genesis.initProjectStore(root, { project_id: 'proj_r5g' });
+  genesis.createWorkItem(root, { work_item_id: 'wi_r5g', work_item_type: 'bug' });
+  genesis.setActiveWorkItem(root, 'wi_r5g');
+  genesis.updateWorkItem(root, 'wi_r5g', (d) => ({
+    ...d,
+    status: 'active',
+    run_id: 'run-r5g',
+    revision: d.revision + 1,
+  }));
+  genesis.writeRunConfigDerivedCache(root, genesis.readWorkItem(root, 'wi_r5g'), null);
+}
+
+test('R5 governed: step-complete after postmortem is rejected', () => {
+  const root = mkdtemp();
+  const genesis = require('../lib/genesis-state.js');
+  try {
+    setupGovernedLegacyRun(root);
+    initRun(root, {
+      mode: 'interactive',
+      authorizedByStateCli: true,
+      workItemId: 'wi_r5g',
+    });
+    for (const step of STEP_ORDER) {
+      writeGovernedGateStubs(root, step);
+      stepComplete(root, step, [], { skipGateCheck: true });
+    }
+    assert.throws(
+      () => {
+        writeGovernedGateStubs(root, 'explore');
+        stepComplete(root, 'explore', [], { skipGateCheck: true });
+      },
+      /closed/
+    );
+    writeGovernedGateStubs(root, 'postmortem');
+    const again = stepComplete(root, 'postmortem', [], { skipGateCheck: true });
+    assert.ok(again);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+function writeGovernedCapture(root, issueId) {
+  const genesis = require('../lib/genesis-state.js');
+  const rel = genesis.scopedArtifactRel('wi_r5g', '.ai/context/last_capture.md');
+  const full = path.join(root, rel);
+  fs.mkdirSync(path.dirname(full), { recursive: true });
+  fs.writeFileSync(full, `# Issue ID\n${issueId}\n\nSubstantive capture body for gate.\n`, 'utf-8');
+}
+
+test('R5 governed: issue id change with steps requires reset', () => {
+  const root = mkdtemp();
+  try {
+    setupGovernedLegacyRun(root);
+    writeGovernedCapture(root, 'EPH-ONE');
+    initRun(root, { mode: 'interactive', authorizedByStateCli: true, workItemId: 'wi_r5g' });
+    writeGovernedGateStubs(root, 'capture');
+    stepComplete(root, 'capture', [], { skipGateCheck: true });
+    writeGovernedCapture(root, 'EPH-TWO');
+    assert.throws(
+      () => initRun(root, { mode: 'interactive', authorizedByStateCli: true, workItemId: 'wi_r5g' }),
+      /Issue ID changed/
+    );
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('R5 governed: custom artifacts cannot skip required gate files', () => {
+  const root = mkdtemp();
+  try {
+    setupGovernedLegacyRun(root);
+    initRun(root, { mode: 'interactive', authorizedByStateCli: true, workItemId: 'wi_r5g' });
+    assert.throws(
+      () => stepComplete(root, 'capture', ['.ai/context/decoy.md']),
+      /Step gate failed/
+    );
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

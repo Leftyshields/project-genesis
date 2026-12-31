@@ -5,8 +5,8 @@
  * Columns: ts, phase, decision, why, evidence, result
  */
 
-const fs = require('fs');
 const path = require('path');
+const gfs = require('../lib/genesis-fs.js');
 
 const DECISIONS_REL = '.ai/context/decisions.tsv';
 const HEADER = 'ts\tphase\tdecision\twhy\tevidence\tresult\n';
@@ -15,7 +15,9 @@ const HEADER = 'ts\tphase\tdecision\twhy\tevidence\tresult\n';
 function cleanCell(value) {
   const v = String(value ?? '')
     .replace(/\t/g, ' ')
-    .replace(/\r?\n/g, ' ')
+    .replace(/\r/g, ' ')
+    .replace(/\u2028|\u2029/g, ' ')
+    .replace(/\n/g, ' ')
     .trim();
   if (/^[=+\-@"]/.test(v)) {
     return `'${v}`;
@@ -30,10 +32,10 @@ function decisionsPath(repoRoot) {
 
 /** @param {string} repoRoot */
 function ensureLogFile(repoRoot) {
-  const filePath = decisionsPath(repoRoot);
-  fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  if (!fs.existsSync(filePath) || fs.statSync(filePath).size === 0) {
-    fs.writeFileSync(filePath, HEADER, 'utf-8');
+  const rel = DECISIONS_REL;
+  gfs.mkdirSync(repoRoot, path.dirname(rel), { recursive: true });
+  if (!gfs.existsSync(repoRoot, rel) || gfs.statSync(repoRoot, rel).size === 0) {
+    gfs.writeFileSync(repoRoot, rel, HEADER, 'utf-8');
   }
 }
 
@@ -56,7 +58,7 @@ function appendDecisionRow(repoRoot, phase, decision, why, evidence, result) {
     cleanCell(evidence),
     cleanCell(result),
   ].join('\t');
-  fs.appendFileSync(decisionsPath(repoRoot), `${row}\n`, 'utf-8');
+  gfs.appendFileSync(repoRoot, DECISIONS_REL, `${row}\n`, 'utf-8');
 }
 
 /**
@@ -80,9 +82,9 @@ function appendRunStartRow(repoRoot, options = {}) {
  * @param {string} repoRoot
  */
 function ingestUxTradeoffsFromDesign(repoRoot) {
-  const designPath = path.join(repoRoot, '.ai/context/design_decisions.md');
-  if (!fs.existsSync(designPath)) return 0;
-  const content = fs.readFileSync(designPath, 'utf-8');
+  const designRel = '.ai/context/design_decisions.md';
+  if (!gfs.existsSync(repoRoot, designRel)) return 0;
+  const content = gfs.readFileSync(repoRoot, designRel, 'utf-8');
   const blocks = content.split(/^### UX tradeoff:/m).slice(1);
   let count = 0;
   for (const block of blocks) {
@@ -101,7 +103,7 @@ function ingestUxTradeoffsFromDesign(repoRoot) {
       'design_decisions',
       `UX tradeoff ${titleLine}`,
       whyLine,
-      '.ai/context/design_decisions.md',
+      designRel,
       decisionLine
     );
     count += 1;
@@ -113,9 +115,14 @@ function ingestUxTradeoffsFromDesign(repoRoot) {
  * @param {string} repoRoot
  * @param {string} stepName
  * @param {string[]} artifacts
+ * @param {{ work_item_id?: string, run_id?: string }} scope
  */
-function logStepComplete(repoRoot, stepName, artifacts) {
-  const evidence = artifacts.length ? artifacts.join(',') : 'none';
+function logStepComplete(repoRoot, stepName, artifacts, scope = {}) {
+  const wi = scope.work_item_id || 'none';
+  const run = scope.run_id || 'none';
+  const evidence = artifacts.length
+    ? `wi:${wi};run:${run};${artifacts.join(',')}`
+    : `wi:${wi};run:${run};none`;
   appendDecisionRow(
     repoRoot,
     stepName,
@@ -132,25 +139,39 @@ function logStepComplete(repoRoot, stepName, artifacts) {
 /**
  * @param {string} repoRoot
  * @param {string} stepName
+ * @param {{ work_item_id?: string, run_id?: string }} scope
  */
-function decisionLogContainsStep(repoRoot, stepName) {
+function decisionLogContainsStep(repoRoot, stepName, scope = {}) {
   const filePath = decisionsPath(repoRoot);
-  if (!fs.existsSync(filePath)) return false;
-  const text = fs.readFileSync(filePath, 'utf-8');
+  const rel = DECISIONS_REL;
+  if (!gfs.existsSync(repoRoot, rel)) return false;
+  const text = gfs.readFileSync(repoRoot, rel, 'utf-8');
   const needle = `completed genesis step ${stepName}`;
-  return text.split('\n').some((line) => line.includes(needle));
+  const wi = scope.work_item_id || 'none';
+  const run = scope.run_id || 'none';
+  const prefix = `wi:${wi};run:${run}`;
+  return text.split('\n').some((line) => line.includes(needle) && line.includes(prefix));
 }
 
 /**
  * Append decision rows for completed steps missing from the trail (idempotent).
  * @param {string} repoRoot
  * @param {object[]} stepsCompleted
+ * @param {{ work_item_id?: string, run_id?: string }} scope
  */
-function backfillDecisionLogFromWorkItem(repoRoot, stepsCompleted) {
+function backfillDecisionLogFromWorkItem(repoRoot, stepsCompleted, scope = {}) {
   let added = 0;
   for (const step of stepsCompleted || []) {
-    if (!step?.name || decisionLogContainsStep(repoRoot, step.name)) continue;
-    logStepComplete(repoRoot, step.name, step.artifacts || []);
+    if (
+      !step?.name ||
+      decisionLogContainsStep(repoRoot, step.name, {
+        work_item_id: scope.work_item_id,
+        run_id: scope.run_id,
+      })
+    ) {
+      continue;
+    }
+    logStepComplete(repoRoot, step.name, step.artifacts || [], scope);
     added += 1;
   }
   return added;

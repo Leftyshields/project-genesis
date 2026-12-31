@@ -22,8 +22,8 @@
  *   node scripts/genesis-run.js test [--attempt N] [--remediation]
  */
 
-const fs = require('fs');
 const path = require('path');
+const gfs = require('../lib/genesis-fs.js');
 const { spawnSync } = require('child_process');
 const {
   appendDecisionRow,
@@ -110,6 +110,11 @@ function contextPath(repoRoot, ...parts) {
   return path.join(contextDir(repoRoot), ...parts);
 }
 
+function pathRel(repoRoot, targetPath) {
+  const abs = path.isAbsolute(targetPath) ? targetPath : path.join(repoRoot, targetPath);
+  return path.relative(repoRoot, abs).replace(/\\/g, '/');
+}
+
 /** @param {string} repoRoot */
 function readRunConfig(repoRoot) {
   const gs = genesisState();
@@ -119,17 +124,19 @@ function readRunConfig(repoRoot) {
       return recovered.config;
     }
     const filePath = runConfigFilePath(repoRoot);
-    if (!fs.existsSync(filePath)) return null;
+    const rel = pathRel(repoRoot, filePath);
+    if (!gfs.existsSync(repoRoot, rel)) return null;
     try {
-      return JSON.parse(fs.readFileSync(filePath, 'utf-8'));
+      return JSON.parse(gfs.readFileSync(repoRoot, rel, 'utf-8'));
     } catch {
       return gs.readRunConfigCacheBestEffort?.(repoRoot, gs.activeWorkItemId(repoRoot)) ?? null;
     }
   }
   const filePath = runConfigFilePath(repoRoot);
-  if (!fs.existsSync(filePath)) return null;
+  const rel = pathRel(repoRoot, filePath);
+  if (!gfs.existsSync(repoRoot, rel)) return null;
   try {
-    return JSON.parse(fs.readFileSync(filePath, 'utf-8'));
+    return JSON.parse(gfs.readFileSync(repoRoot, rel, 'utf-8'));
   } catch (err) {
     throw new Error(`Invalid ${RUN_CONFIG_FILE}: ${err.message}`);
   }
@@ -140,11 +147,12 @@ function writeRunConfig(repoRoot, config) {
   const filePath = runConfigFilePath(repoRoot);
   const gs = genesisState();
   if (gs) {
-    gs.writeJsonAtomic(filePath, config);
+    gs.writeJsonAtomic(repoRoot, filePath, config);
     return;
   }
-  fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  fs.writeFileSync(filePath, `${JSON.stringify(config, null, 2)}\n`, 'utf-8');
+  const rel = pathRel(repoRoot, filePath);
+  gfs.mkdirSync(repoRoot, path.dirname(rel), { recursive: true });
+  gfs.writeFileSync(repoRoot, rel, `${JSON.stringify(config, null, 2)}\n`, 'utf-8');
 }
 
 /**
@@ -182,8 +190,9 @@ function parseIssueIdFromCaptureAt(repoRoot, captureRel) {
   const capturePath = path.isAbsolute(captureRel)
     ? captureRel
     : path.join(repoRoot, captureRel);
-  if (!fs.existsSync(capturePath)) return null;
-  const content = fs.readFileSync(capturePath, 'utf-8');
+  const rel = pathRel(repoRoot, capturePath);
+  if (!gfs.existsSync(repoRoot, rel)) return null;
+  const content = gfs.readFileSync(repoRoot, rel, 'utf-8');
   const match = content.match(/^# Issue ID\s*\r?\n(.+)/m);
   return match ? match[1].trim() : null;
 }
@@ -193,7 +202,8 @@ function validateArtifactsExist(repoRoot, artifacts) {
   const missing = [];
   for (const artifact of artifacts) {
     const full = path.isAbsolute(artifact) ? artifact : path.join(repoRoot, artifact);
-    if (!fs.existsSync(full)) missing.push(artifact);
+    const rel = pathRel(repoRoot, full);
+    if (!gfs.existsSync(repoRoot, rel)) missing.push(artifact);
   }
   return missing;
 }
@@ -261,9 +271,10 @@ function validateStepGate(repoRoot, stepName, options = {}) {
   const planRel = planArtifacts[0] || '.ai/context/last_plan.md';
   if (stepName === 'create_plan' && !missing.includes(planRel)) {
     const planPath = path.isAbsolute(planRel) ? planRel : path.join(repoRoot, planRel);
-    if (fs.existsSync(planPath)) {
+    const planRelNorm = pathRel(repoRoot, planPath);
+    if (gfs.existsSync(repoRoot, planRelNorm)) {
       const captureId = parseIssueIdFromCapture(repoRoot);
-      const planContent = fs.readFileSync(planPath, 'utf-8');
+      const planContent = gfs.readFileSync(repoRoot, planRelNorm, 'utf-8');
       const planMatch = planContent.match(/^# Issue ID\s*\r?\n(.+)/m);
       const planId = planMatch ? planMatch[1].trim() : null;
       if (captureId && planId && captureId !== planId) {
@@ -412,7 +423,13 @@ function stepComplete(repoRoot, stepName, artifacts = [], options = {}) {
       validateFileGate: (root, step, arts) =>
         validateStepGate(root, step, { artifacts: arts, requireOrder: false }),
       skipGateCheck: options.skipGateCheck,
-      logDecisionRow: () => logStepComplete(repoRoot, stepName, gateArtifacts),
+      logDecisionRow: () => {
+        const wi = gs.readWorkItem(repoRoot, gs.activeWorkItemId(repoRoot));
+        logStepComplete(repoRoot, stepName, gateArtifacts, {
+          work_item_id: wi?.work_item_id || 'none',
+          run_id: wi?.run_id || 'none',
+        });
+      },
     });
     return result.config;
   }
@@ -502,7 +519,7 @@ function runTests(repoRoot, options = {}) {
 
   const resultsPath = qaResultsPath(repoRoot);
   const logFile = path.join(path.dirname(resultsPath), `test_attempt_${attempt}.log`);
-  fs.mkdirSync(path.dirname(logFile), { recursive: true });
+  gfs.mkdirSync(repoRoot, path.dirname(pathRel(repoRoot, logFile)), { recursive: true });
 
   const result = spawnSync('npm', ['test'], {
     cwd: repoRoot,
@@ -512,7 +529,7 @@ function runTests(repoRoot, options = {}) {
 
   const exitCode = result.status ?? 1;
   const output = `${result.stdout || ''}${result.stderr || ''}`;
-  fs.writeFileSync(logFile, output, 'utf-8');
+  gfs.writeFileSync(repoRoot, pathRel(repoRoot, logFile), output, 'utf-8');
 
   /** @type {{ command: string, attempts: object[], remediation_attempted: boolean, final_passed: boolean }} */
   let results = {
@@ -522,9 +539,10 @@ function runTests(repoRoot, options = {}) {
     final_passed: false,
   };
 
-  if (fs.existsSync(resultsPath)) {
+  const resultsRel = pathRel(repoRoot, resultsPath);
+  if (gfs.existsSync(repoRoot, resultsRel)) {
     try {
-      results = JSON.parse(fs.readFileSync(resultsPath, 'utf-8'));
+      results = JSON.parse(gfs.readFileSync(repoRoot, resultsRel, 'utf-8'));
     } catch {
       /* start fresh */
     }
@@ -542,7 +560,7 @@ function runTests(repoRoot, options = {}) {
     results.remediation_attempted = true;
   }
 
-  fs.writeFileSync(resultsPath, `${JSON.stringify(results, null, 2)}\n`, 'utf-8');
+  gfs.writeFileSync(repoRoot, resultsRel, `${JSON.stringify(results, null, 2)}\n`, 'utf-8');
 
   return { exitCode, passed: exitCode === 0, results };
 }

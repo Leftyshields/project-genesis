@@ -20,8 +20,8 @@
  *   node scripts/genesis-state.js artifact-path <step>
  */
 
-const fs = require('fs');
 const path = require('path');
+const gfs = require('../lib/genesis-fs.js');
 const genesis = require('../lib/genesis-state.js');
 const { initRun } = require('./genesis-run.js');
 
@@ -124,7 +124,8 @@ if (require.main === module) {
     } else if (cmd === 'backlog' && argv[1] === 'set') {
       const file = parseFlag(argv, '--file');
       if (!file) throw new Error('backlog set requires --file');
-      const data = JSON.parse(fs.readFileSync(path.resolve(repoRoot, file), 'utf-8'));
+      const rel = path.relative(repoRoot, path.resolve(repoRoot, file)).replace(/\\/g, '/');
+      const data = JSON.parse(gfs.readFileSync(repoRoot, rel, 'utf-8'));
       genesis.saveBacklog(repoRoot, data);
       console.log(JSON.stringify({ saved: true }, null, 2));
     } else if (cmd === 'eligible') {
@@ -186,15 +187,16 @@ if (require.main === module) {
         const workItemId = genesis.activeWorkItemId(repoRoot);
         if (!workItemId) throw new Error('Active work item required for postmortem paths');
         const wi = genesis.readWorkItem(repoRoot, workItemId);
-        const issue = wi?.capture_issue_id || 'ISSUE_ID';
+        const issue = genesis.validateCaptureIssueIdForArtifactFilename(
+          wi?.capture_issue_id || 'ISSUE_ID'
+        );
         const post = `${genesis.scopedArtifactDirRel(workItemId)}/postmortem.md`;
         const closure = `${genesis.scopedArtifactDirRel(workItemId)}/closure_${issue}.md`;
         console.log(JSON.stringify({ postmortem: post, closure }, null, 2));
       } else {
         const rel = genesis.artifactWritePath(repoRoot, stepName);
         if (!rel) throw new Error(`No standard artifact for step: ${stepName}`);
-        const full = path.join(repoRoot, rel);
-        fs.mkdirSync(path.dirname(full), { recursive: true });
+        gfs.mkdirSync(repoRoot, path.dirname(rel), { recursive: true });
         console.log(rel);
       }
     } else {

@@ -22,7 +22,7 @@ Finally, propose updates to:
 - Workflow rules
 
 **Required outputs:**
-1. Friction analysis: when governed, `.ai/context/genesis/runs/<active_work_item_id>/artifacts/postmortem_<ISSUE_ID>.md` (active id from `node scripts/genesis-state.js status`); else `.ai/context/postmortem_<ISSUE_ID>.md`
+1. Friction analysis: when governed, `.ai/context/genesis/runs/<active_work_item_id>/artifacts/postmortem.md` (same basename as `artifact-path postmortem`; active id from `node scripts/genesis-state.js status`); else `.ai/context/postmortem_<ISSUE_ID>.md`
 2. Closure summary: when governed, `.ai/context/genesis/runs/<active_work_item_id>/artifacts/closure_<ISSUE_ID>.md` (same scoped artifacts directory; do not use `docs/CLOSURE_*.md` because gates reject paths outside the work item); else `docs/CLOSURE_<ISSUE_ID>.md`
 3. Update `.cursor/commands/workflow.md` or related commands if lessons apply
 4. **Path A (app repo):** Append a section to `docs/INSTANTIATED_APP_FEEDBACK.md` and open a PR (or push) from your app repo

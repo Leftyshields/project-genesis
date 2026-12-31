@@ -1,8 +1,6 @@
 # Genesis State v1 (instantiated projects)
 
-Genesis can now track a whole project as a backlog of stories. You approve each story before it starts, and Genesis keeps each story's progress and files separate. This version runs locally for one creator. See the [design docs](https://github.com/Leftyshields/project-genesis/tree/main/docs/design) for the full plan.
-
-For the full specification, see [genesis-state-foundation.md](https://github.com/Leftyshields/project-genesis/blob/main/docs/design/genesis-state-foundation.md) (`docs/design/` is not copied on instantiate).
+Genesis can now track a whole project as a backlog of stories. You approve each story before it starts, and Genesis keeps each story's progress and files separate. This version runs locally for one creator. See the [design docs](https://github.com/Leftyshields/project-genesis/tree/main/docs/design) ([genesis-state-foundation.md](https://github.com/Leftyshields/project-genesis/blob/main/docs/design/genesis-state-foundation.md), [multiplayer-intake.md](https://github.com/Leftyshields/project-genesis/blob/main/docs/design/multiplayer-intake.md); `docs/design/` is not copied on instantiate).
 
 ## Working now (local single creator)
 

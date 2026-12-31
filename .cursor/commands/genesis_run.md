@@ -52,7 +52,7 @@ Which do you want? Reply **autonomous** or **interactive**, or re-send with `--a
 
 ### 2. Initialize (first shell action — after mode is known)
 
-When `node scripts/genesis-state.js status` shows `"governance_engaged": true`, run `init` only through `genesis-state start-story` / `start-one-off` with `--mode interactive` or `--mode autonomous`. For each step except `execute_plan` and `postmortem`, read and write artifacts at the path printed by `node scripts/genesis-state.js artifact-path <step>` (same paths in `step-complete --artifacts`). For `postmortem`, use the two paths from steps 1–2 of the postmortem command. Legacy `.ai/context/` files are not copied into other work items; only `migrate` adopts them once for the migrated work item.
+When `node scripts/genesis-state.js status` shows `"governance_engaged": true`, run `init` only through `genesis-state start-story` / `start-one-off` with `--mode interactive` or `--mode autonomous`. For each step except `execute_plan` and `postmortem`, read and write artifacts at the path printed by `node scripts/genesis-state.js artifact-path <step>` (same paths in `step-complete --artifacts`). For `postmortem`, use the two paths from steps 1 and 2 of the postmortem command. Legacy `.ai/context/` files are not copied into other work items; only `migrate` adopts them once for the migrated work item.
 
 ```bash
 npm run genesis:run -- status
