@@ -18,7 +18,7 @@
  *   node scripts/genesis-state.js migrate --work-item-id <id>
  *   node scripts/genesis-state.js migrate rollback [--force]
  *
- * Add --force-local-lock to any command to take over a lock from another host (only after that host is done).
+ * Add --force-local-lock to any mutating command to take over a lock from another host (only after that host is done).
  *   node scripts/genesis-state.js artifact-path <step>
  */
 
@@ -100,20 +100,26 @@ if (require.main === module) {
   const argv = process.argv.slice(2);
   const cmd = argv[0];
   const forceLocal = argv.includes('--force-local-lock');
-  if (forceLocal) {
-    genesis.assertForceLocalLockAllowedForCommand(cmd);
-  }
-  if (forceLocal && cmd && cmd !== 'status') {
-    genesis.setStoreLockForceLocalCli(repoRoot);
-  }
 
   try {
     if (!cmd || cmd === '--help') {
       usage();
       process.exit(cmd ? 0 : 1);
     }
-    if (cmd !== 'status') {
+    if (forceLocal) {
+      genesis.assertForceLocalLockAllowedForCommand(cmd, 'state', argv);
+    }
+  } catch (err) {
+    console.error(err.message);
+    process.exit(1);
+  }
+
+  try {
+    if (genesis.shouldApplyStoreLockForceLocal(repoRoot, cmd, 'state', argv)) {
       genesis.consumeStoreLockForceLocalFromEnv(repoRoot);
+      if (forceLocal) {
+        genesis.setStoreLockForceLocalCli(repoRoot);
+      }
     }
     const allowForce = cmd === 'migrate' && argv[1] === 'rollback';
     assertNoUnknownFlags(argv.slice(1), { allowForce });

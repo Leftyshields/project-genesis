@@ -713,17 +713,27 @@ if (require.main === module) {
   const cmd = argv[0];
   const gsBoot = genesisState();
   const forceLocal = argv.includes('--force-local-lock');
-  if (forceLocal && gsBoot?.assertForceLocalLockAllowedForCommand) {
-    gsBoot.assertForceLocalLockAllowedForCommand(cmd === 'status' ? 'status' : cmd);
-  }
-  if (gsBoot?.consumeStoreLockForceLocalFromEnv && cmd && cmd !== 'status') {
-    gsBoot.consumeStoreLockForceLocalFromEnv(repoRoot);
-  }
-  if (forceLocal && cmd !== 'status' && gsBoot?.setStoreLockForceLocalCli) {
-    gsBoot.setStoreLockForceLocalCli(repoRoot);
+
+  try {
+    if (forceLocal && gsBoot?.assertForceLocalLockAllowedForCommand) {
+      gsBoot.assertForceLocalLockAllowedForCommand(cmd, 'run', argv);
+    }
+  } catch (err) {
+    console.error(err.message);
+    process.exit(1);
   }
 
   try {
+    if (
+      gsBoot?.shouldApplyStoreLockForceLocal &&
+      gsBoot.shouldApplyStoreLockForceLocal(repoRoot, cmd, 'run', argv)
+    ) {
+      gsBoot.consumeStoreLockForceLocalFromEnv(repoRoot);
+      if (forceLocal) {
+        gsBoot.setStoreLockForceLocalCli(repoRoot);
+      }
+    }
+
     if (!cmd || cmd === '--help' || cmd === '-h') {
       printUsage();
       process.exit(cmd ? 0 : 1);
