@@ -84,26 +84,31 @@ test('decision log dedup: run-1 does not match run-10', () => {
   }
 });
 
-test('decision log dedup: same step name for two work items backfills both', () => {
-  const {
-    logStepComplete,
-    backfillDecisionLogFromWorkItem,
-    decisionsPath,
-  } = require('./decision-log.js');
+test('decision log backfill for second work item fails when decisions.tsv is a symlink', () => {
+  const { logStepComplete, backfillDecisionLogFromWorkItem, decisionsPath } = require('./decision-log.js');
   const root = mkdtemp();
   try {
-    logStepComplete(root, 'capture', ['a.md'], { work_item_id: 'wi_1', run_id: 'run-1' });
-    const added = backfillDecisionLogFromWorkItem(
-      root,
-      [{ name: 'capture', artifacts: ['b.md'] }],
-      { work_item_id: 'wi_2', run_id: 'run-2' }
+    fs.mkdirSync(path.join(root, '.ai', 'context'), { recursive: true });
+    logStepComplete(root, 'explore', ['a.md'], { work_item_id: 'wi_1', run_id: 'run-1' });
+    const decisions = decisionsPath(root);
+    fs.unlinkSync(decisions);
+    const escape = path.join(os.tmpdir(), `pg-decisions-escape-${process.pid}-${Date.now()}.tsv`);
+    fs.writeFileSync(escape, 'ts\tphase\tdecision\twhy\tevidence\tresult\n', 'utf-8');
+    fs.symlinkSync(escape, decisions);
+    assert.throws(
+      () =>
+        backfillDecisionLogFromWorkItem(
+          root,
+          [{ name: 'explore', artifacts: ['b.md'] }],
+          { work_item_id: 'wi_2', run_id: 'run-2' }
+        ),
+      /symbolic link/
     );
-    assert.strictEqual(added, 1);
-    const rows = fs
-      .readFileSync(decisionsPath(root), 'utf-8')
-      .split('\n')
-      .filter((l) => l.includes('completed genesis step capture'));
-    assert.strictEqual(rows.length, 2);
+    try {
+      fs.unlinkSync(escape);
+    } catch {
+      /* */
+    }
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

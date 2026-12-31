@@ -102,6 +102,9 @@ if (require.main === module) {
       const record = genesis.initProjectStore(repoRoot, { project_id: projectId });
       console.log(JSON.stringify(record, null, 2));
     } else if (cmd === 'status') {
+      if (genesis.projectWorkflowEngaged(repoRoot)) {
+        genesis.recoverRunState(repoRoot);
+      }
       console.log(JSON.stringify(genesis.buildProjectStatus(repoRoot), null, 2));
     } else if (cmd === 'work-item' && argv[1] === 'create') {
       const id = parseFlag(argv, '--id');
@@ -168,7 +171,8 @@ if (require.main === module) {
       });
       console.log(JSON.stringify(project, null, 2));
     } else if (cmd === 'migrate' && argv[1] === 'rollback') {
-      const result = genesis.rollbackMigration(repoRoot);
+      const force = argv.includes('--force');
+      const result = genesis.rollbackMigration(repoRoot, { force });
       console.log(JSON.stringify(result, null, 2));
     } else if (cmd === 'migrate') {
       const workItemId = parseFlag(argv, '--work-item-id');

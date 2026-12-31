@@ -65,7 +65,7 @@ If `mode` is `autonomous`, this is the final mandatory step — summarize the fu
 **Workflow Position:** Run this after feature deployment to reflect on the process and improve future workflows.
 
 **Then — Close issue and ship:**
-- Close the issue (e.g. create or update a closure doc such as `docs/CLOSURE_EPH-*.md`, or close the GitHub issue if applicable).
+- Close the issue (e.g. create or update a closure doc such as `docs/CLOSURE_EPH-*.md` (legacy only; governed runs use the `closure` path above), or close the GitHub issue if applicable).
 - Remind the user: to get changes on GitHub, run in **their terminal**: `git add -A && git commit -m 'Closes EPH-XXXX' && git push origin main`. The agent may not have access to push to the user's remote. Staging (`git add -A`) must be done before commit.
 
 **Next Steps:**
