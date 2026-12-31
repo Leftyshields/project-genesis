@@ -271,7 +271,7 @@ sh scripts/verify-genesis.sh
 
 ### Store lock errors (`.store.lock`)
 
-If `genesis-state` or `genesis-run` reports `store lock is busy`, see [Store lock recovery](docs/GENESIS_STATE_V1.md#store-lock-recovery). Usually another Genesis command is still running, so wait for it to finish and retry. If nothing is running on any host, stop every Genesis command that changes state on every host, confirm nothing is still running, then delete `.genesis/project/.store.lock` and any leftover `.genesis/project/.store.lock.reclaim*` or `.genesis/project/.store.lock.tmp-*` files from older versions. Read-only commands such as `status` still work while the store is busy.
+If `genesis-state` or `genesis-run` reports `store lock is busy`, see [Store lock recovery](docs/GENESIS_STATE_V1.md#store-lock-recovery). Usually another Genesis command is still running, so wait for it to finish and retry. If no Genesis command is running on any host, delete `.genesis/project/.store.lock` and any leftover `.genesis/project/.store.lock.reclaim*` or `.genesis/project/.store.lock.tmp-*` files from older versions. Read-only commands such as `status` still work while the store is busy.
 
 ## Documentation
 

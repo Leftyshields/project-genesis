@@ -729,7 +729,7 @@ test('R10: second finalize of the same execution after publish is refused', () =
         genesis.withGenesisStoreLock(root, () =>
           run.finalizeRunTests(root, {}, prep, executed)
         ),
-      /already published authoritative/i
+      /already recorded/i
     );
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
@@ -753,8 +753,190 @@ test('R10: completeGovernedStep qa on incomplete newest generation uses QA incom
           gateArtifacts: [qaRel],
           skipGateCheck: false,
         }),
-      /newest test run finishes and passes/i
+      /newest test run to finish and pass/i
     );
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('R11: publication refused when both qa reservation fields cleared on work item', () => {
+  const root = mkdtemp();
+  try {
+    engage(root, 'wi_pub_both');
+    const prep = prepLocked(root);
+    genesis.writeWorkItem(root, {
+      ...genesis.readWorkItem(root, 'wi_pub_both'),
+      qa_execution_id: null,
+      qa_latest_generation: undefined,
+    });
+    const wi = genesis.readWorkItem(root, 'wi_pub_both');
+    assert.strictEqual(run.governedQaMayPublishAuthoritative(genesis, wi, prep), false);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('R11: publication refused when only qa_execution_id cleared', () => {
+  const root = mkdtemp();
+  try {
+    engage(root, 'wi_pub_id');
+    const prep = prepLocked(root);
+    const wi0 = genesis.readWorkItem(root, 'wi_pub_id');
+    genesis.writeWorkItem(root, { ...wi0, qa_execution_id: null });
+    const wi = genesis.readWorkItem(root, 'wi_pub_id');
+    assert.strictEqual(run.governedQaMayPublishAuthoritative(genesis, wi, prep), false);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('R11: publication refused when only qa_latest_generation cleared', () => {
+  const root = mkdtemp();
+  try {
+    engage(root, 'wi_pub_gen');
+    const prep = prepLocked(root);
+    const wi0 = genesis.readWorkItem(root, 'wi_pub_gen');
+    delete wi0.qa_latest_generation;
+    genesis.writeWorkItem(root, wi0);
+    const wi = genesis.readWorkItem(root, 'wi_pub_gen');
+    assert.strictEqual(run.governedQaMayPublishAuthoritative(genesis, wi, prep), false);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('R11: publication refused on generation mismatch', () => {
+  const root = mkdtemp();
+  try {
+    engage(root, 'wi_pub_gm');
+    const prep1 = prepLocked(root);
+    const prep2 = prepLocked(root, { attempt: 2 });
+    const wi = genesis.readWorkItem(root, 'wi_pub_gm');
+    assert.strictEqual(
+      run.governedQaMayPublishAuthoritative(genesis, wi, prep1),
+      false
+    );
+    assert.strictEqual(
+      run.governedQaMayPublishAuthoritative(genesis, wi, prep2),
+      true
+    );
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('R11: publication refused on execution id mismatch', () => {
+  const root = mkdtemp();
+  try {
+    engage(root, 'wi_pub_im');
+    const prep = prepLocked(root);
+    const wi = genesis.readWorkItem(root, 'wi_pub_im');
+    genesis.writeWorkItem(root, {
+      ...wi,
+      qa_execution_id: '00000000-0000-4000-8000-000000000001',
+    });
+    const wiBad = genesis.readWorkItem(root, 'wi_pub_im');
+    assert.strictEqual(run.governedQaMayPublishAuthoritative(genesis, wiBad, prep), false);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('R11: second finalize does not overwrite immutable evidence', () => {
+  const root = mkdtemp();
+  try {
+    engage(root, 'wi_immut');
+    const prep = prepLocked(root);
+    const good = { exitCode: 0, output: 'GOOD_LOG_BYTES\n' };
+    genesis.withGenesisStoreLock(root, () => run.finalizeRunTests(root, {}, prep, good));
+    const logPath = path.join(root, prep.evidenceDirRel, 'test_run.log');
+    const beforeLog = fs.readFileSync(logPath);
+    const beforeResults = fs.readFileSync(
+      path.join(root, prep.evidenceDirRel, 'test_results.json'),
+      'utf-8'
+    );
+    assert.throws(
+      () =>
+        genesis.withGenesisStoreLock(root, () =>
+          run.finalizeRunTests(root, {}, prep, { exitCode: 1, output: 'BAD\n' })
+        ),
+      /already recorded/i
+    );
+    assert.deepStrictEqual(fs.readFileSync(logPath), beforeLog);
+    assert.strictEqual(
+      fs.readFileSync(path.join(root, prep.evidenceDirRel, 'test_results.json'), 'utf-8'),
+      beforeResults
+    );
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('R11: stale passing finalize resolves to nonzero exit code', () => {
+  const root = mkdtemp();
+  try {
+    engage(root, 'wi_exit_stale');
+    const prep1 = prepLocked(root);
+    const prep2 = prepLocked(root, { attempt: 2 });
+    genesis.withGenesisStoreLock(root, () =>
+      run.finalizeRunTests(root, {}, prep2, { exitCode: 1, output: 'newer\n' })
+    );
+    const out = genesis.withGenesisStoreLock(root, () =>
+      run.finalizeRunTests(root, {}, prep1, { exitCode: 0, output: 'stale pass\n' })
+    );
+    assert.strictEqual(out.passed, true);
+    assert.strictEqual(out.publishRefused, true);
+    assert.strictEqual(run.resolveRunTestsProcessExitCode(out), 1);
+    assert.strictEqual(out.publishRefusedMessage, run.QA_RUN_NO_LONGER_CURRENT_MSG);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('R11: double finalize resolves to nonzero exit via thrown error', () => {
+  const root = mkdtemp();
+  try {
+    engage(root, 'wi_exit_dup');
+    const prep = prepLocked(root);
+    genesis.withGenesisStoreLock(root, () =>
+      run.finalizeRunTests(root, {}, prep, { exitCode: 0, output: 'ok\n' })
+    );
+    let threw = false;
+    try {
+      genesis.withGenesisStoreLock(root, () =>
+        run.finalizeRunTests(root, {}, prep, { exitCode: 0, output: 'ok\n' })
+      );
+    } catch (err) {
+      threw = true;
+      assert.match(err.message, /already recorded/i);
+    }
+    assert.ok(threw);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('R11: status progression hints finish QA when newest run is incomplete', () => {
+  const root = mkdtemp();
+  try {
+    engageThroughCodeReview(root, 'wi_stat_qa');
+    genesis.updateWorkItem(root, 'wi_stat_qa', (d) => ({
+      ...d,
+      workflow_position: 'qa',
+      revision: d.revision + 1,
+    }));
+    genesis.writeRunConfigDerivedCache(root, genesis.readWorkItem(root, 'wi_stat_qa'), null);
+    const prep1 = prepLocked(root);
+    genesis.withGenesisStoreLock(root, () =>
+      run.finalizeRunTests(root, {}, prep1, { exitCode: 0, output: 'pass\n' })
+    );
+    prepLocked(root, { attempt: 2 });
+    const status = genesis.buildProjectStatus(root);
+    assert.ok(status.active_work_item);
+    assert.match(status.active_work_item.progression_hint, /finish QA/i);
+    assert.strictEqual(status.active_work_item.workflow_next_step, 'qa');
+    assert.notStrictEqual(status.active_work_item.workflow_next_step, 'postmortem');
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

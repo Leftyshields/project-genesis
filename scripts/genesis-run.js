@@ -583,29 +583,56 @@ function assertGovernedTestFinalizeAllowed(repoRoot, prep) {
 const QA_RUN_NO_LONGER_CURRENT_MSG =
   "This QA test run is no longer the current run for this work item. A newer run started or the work item changed, so this result wasn't recorded. Its log is still in its own folder.";
 
+const QA_ALREADY_RECORDED_MSG =
+  "This QA test run's result is already recorded; nothing to finalize.";
+
+/**
+ * @param {string} repoRoot
+ * @param {object} prep
+ */
+function assertQaExecutionEvidenceNotFinalized(repoRoot, prep) {
+  if (!prep.governed || !prep.evidenceDirRel) return;
+  const logRel = pathRel(repoRoot, prep.logFile);
+  const evidenceResultsRel = path
+    .join(prep.evidenceDirRel, 'test_results.json')
+    .replace(/\\/g, '/');
+  if (gfs.existsSync(repoRoot, logRel) || gfs.existsSync(repoRoot, evidenceResultsRel)) {
+    throw new Error(QA_ALREADY_RECORDED_MSG);
+  }
+}
+
+/**
+ * @param {string} repoRoot
+ * @param {string} rel
+ * @param {string} data
+ */
+function writeGovernedQaFileExclusive(repoRoot, rel, data) {
+  try {
+    gfs.writeFileSync(repoRoot, rel, data, { flag: 'wx' });
+  } catch (err) {
+    if (err && err.code === 'EEXIST') {
+      throw new Error(QA_ALREADY_RECORDED_MSG);
+    }
+    throw err;
+  }
+}
+
 /**
  * @param {object} gs
  * @param {object} wi
  * @param {object} prep
- * @param {object | null} authoritativeQa
  */
-function governedQaMayPublishAuthoritative(gs, wi, prep, authoritativeQa) {
+function governedQaMayPublishAuthoritative(gs, wi, prep) {
   if (!prep.governed || !prep.qaExecution) return true;
-  const callerId = prep.qaExecution.executionId;
-  if (!callerId) return false;
-  const latestGen = gs.workItemQaLatestGeneration(wi);
-  if (prep.qaExecution.generation <= latestGen) {
-    if (!wi.qa_execution_id) return false;
-    if (wi.qa_execution_id !== callerId) return false;
-  }
-  if (
-    authoritativeQa &&
-    authoritativeQa.execution_id === callerId &&
-    Number(authoritativeQa.published_generation) === prep.qaExecution.generation
-  ) {
-    throw new Error('This QA test run already published authoritative results; refused to finalize again');
-  }
-  return true;
+  return gs.qaExecutionMatchesWorkItemReservation(wi, prep.qaExecution);
+}
+
+/**
+ * @param {object} result
+ */
+function resolveRunTestsProcessExitCode(result) {
+  if (result.publishRefused || result.superseded) return 1;
+  return result.passed ? 0 : 1;
 }
 
 function prepareRunTests(repoRoot, options = {}) {
@@ -671,6 +698,9 @@ function executeRunTestsCommand(repoRoot, options, prep) {
 function finalizeRunTests(repoRoot, options, prep, executed) {
   const gs = genesisState();
   assertGovernedTestFinalizeAllowed(repoRoot, prep);
+  if (prep.governed && prep.qaExecution && prep.evidenceDirRel) {
+    assertQaExecutionEvidenceNotFinalized(repoRoot, prep);
+  }
   let results = {
     command: prep.testCommand,
     attempts: [],
@@ -696,20 +726,13 @@ function finalizeRunTests(repoRoot, options, prep, executed) {
     results.remediation_attempted = true;
   }
   if (prep.governed && prep.qaExecution && prep.evidenceDirRel) {
-    gfs.writeFileSync(repoRoot, pathRel(repoRoot, prep.logFile), executed.output, 'utf-8');
     const wiNow = gs.readWorkItem(repoRoot, prep.workItemId);
-    const latestGen = gs.workItemQaLatestGeneration(wiNow);
-    let authoritativeQa = null;
-    if (gfs.existsSync(repoRoot, prep.resultsRel)) {
-      try {
-        authoritativeQa = JSON.parse(gfs.readFileSync(repoRoot, prep.resultsRel, 'utf-8'));
-      } catch {
-        authoritativeQa = null;
-      }
-    }
-    const mayPublish = governedQaMayPublishAuthoritative(gs, wiNow, prep, authoritativeQa);
-    const supersededByGeneration = prep.qaExecution.generation < latestGen;
-    const superseded = supersededByGeneration || !mayPublish;
+    const mayPublish = governedQaMayPublishAuthoritative(gs, wiNow, prep);
+    const logRel = pathRel(repoRoot, prep.logFile);
+    const evidenceResultsRel = path
+      .join(prep.evidenceDirRel, 'test_results.json')
+      .replace(/\\/g, '/');
+    const superseded = !mayPublish;
     const executionPayload = {
       ...results,
       execution_id: prep.qaExecution.executionId,
@@ -719,11 +742,15 @@ function finalizeRunTests(repoRoot, options, prep, executed) {
       work_item_revision: prep.qaExecution.reservedAtRevision,
       superseded,
       authoritative: false,
-      publish_refused: !mayPublish && !supersededByGeneration,
+      publish_refused: !mayPublish,
     };
-    const evidenceResultsRel = path.join(prep.evidenceDirRel, 'test_results.json').replace(/\\/g, '/');
-    gs.writeJsonAtomic(repoRoot, path.join(repoRoot, evidenceResultsRel), executionPayload);
-    if (mayPublish && !supersededByGeneration) {
+    writeGovernedQaFileExclusive(repoRoot, logRel, executed.output);
+    writeGovernedQaFileExclusive(
+      repoRoot,
+      evidenceResultsRel,
+      `${JSON.stringify(executionPayload, null, 2)}\n`
+    );
+    if (mayPublish) {
       const authoritative = {
         ...results,
         execution_id: prep.qaExecution.executionId,
@@ -736,10 +763,12 @@ function finalizeRunTests(repoRoot, options, prep, executed) {
     const out = {
       exitCode: executed.exitCode,
       passed: executed.exitCode === 0,
-      results: superseded ? executionPayload : { ...results, published_generation: prep.qaExecution.generation },
+      results: superseded
+        ? executionPayload
+        : { ...results, published_generation: prep.qaExecution.generation },
       superseded,
     };
-    if (!mayPublish && !supersededByGeneration) {
+    if (!mayPublish) {
       out.publishRefused = true;
       out.publishRefusedMessage = QA_RUN_NO_LONGER_CURRENT_MSG;
     }
@@ -886,7 +915,10 @@ if (require.main === module) {
         remediationAttempted: argv.includes('--remediation'),
       });
       console.log(JSON.stringify(result.results, null, 2));
-      process.exit(result.passed ? 0 : 1);
+      if (result.publishRefusedMessage) {
+        console.error(result.publishRefusedMessage);
+      }
+      process.exit(resolveRunTestsProcessExitCode(result));
     } else {
       throw new Error(`Unknown command: ${cmd}`);
     }
@@ -907,7 +939,9 @@ module.exports = {
   finalizeRunTests,
   assertGovernedTestFinalizeAllowed,
   governedQaMayPublishAuthoritative,
+  resolveRunTestsProcessExitCode,
   QA_RUN_NO_LONGER_CURRENT_MSG,
+  QA_ALREADY_RECORDED_MSG,
   getStatus,
   readRunConfig,
   writeRunConfig,
