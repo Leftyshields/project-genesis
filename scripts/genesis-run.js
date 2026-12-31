@@ -586,18 +586,40 @@ const QA_RUN_NO_LONGER_CURRENT_MSG =
 const QA_ALREADY_RECORDED_MSG =
   "This QA test run's result is already recorded; nothing to finalize.";
 
+const QA_INTERRUPTED_FINALIZE_MSG =
+  "This QA test run didn't finish recording its result. Start a new test run.";
+
 /**
  * @param {string} repoRoot
  * @param {object} prep
  */
 function assertQaExecutionEvidenceNotFinalized(repoRoot, prep) {
   if (!prep.governed || !prep.evidenceDirRel) return;
+  const gs = genesisState();
   const logRel = pathRel(repoRoot, prep.logFile);
   const evidenceResultsRel = path
     .join(prep.evidenceDirRel, 'test_results.json')
     .replace(/\\/g, '/');
-  if (gfs.existsSync(repoRoot, logRel) || gfs.existsSync(repoRoot, evidenceResultsRel)) {
+  const logExists = gfs.existsSync(repoRoot, logRel);
+  const resultsExists = gfs.existsSync(repoRoot, evidenceResultsRel);
+  if (logExists && !resultsExists) {
+    throw new Error(QA_INTERRUPTED_FINALIZE_MSG);
+  }
+  if (logExists && resultsExists) {
     throw new Error(QA_ALREADY_RECORDED_MSG);
+  }
+  if (resultsExists) {
+    throw new Error(QA_ALREADY_RECORDED_MSG);
+  }
+  if (gs && prep.workItemId && prep.qaExecution) {
+    const auth = gs.readQaResultsJson(repoRoot, prep.workItemId);
+    if (
+      auth &&
+      auth.execution_id === prep.qaExecution.executionId &&
+      Number(auth.published_generation) === prep.qaExecution.generation
+    ) {
+      throw new Error(QA_ALREADY_RECORDED_MSG);
+    }
   }
 }
 
@@ -614,6 +636,34 @@ function writeGovernedQaFileExclusive(repoRoot, rel, data) {
       throw new Error(QA_ALREADY_RECORDED_MSG);
     }
     throw err;
+  }
+}
+
+/**
+ * @param {string} repoRoot
+ * @param {string} finalRel
+ * @param {string} data
+ */
+function writeGovernedQaEvidenceResultsHardLink(repoRoot, finalRel, data) {
+  const tempRel = `${finalRel}.tmp-${process.pid}-${Date.now()}`;
+  writeGovernedQaFileExclusive(repoRoot, tempRel, data);
+  try {
+    gfs.linkSync(repoRoot, tempRel, finalRel);
+  } catch (err) {
+    try {
+      gfs.unlinkSync(repoRoot, tempRel);
+    } catch {
+      /* */
+    }
+    if (err && err.code === 'EEXIST') {
+      throw new Error(QA_ALREADY_RECORDED_MSG);
+    }
+    throw err;
+  }
+  try {
+    gfs.unlinkSync(repoRoot, tempRel);
+  } catch {
+    /* */
   }
 }
 
@@ -745,7 +795,7 @@ function finalizeRunTests(repoRoot, options, prep, executed) {
       publish_refused: !mayPublish,
     };
     writeGovernedQaFileExclusive(repoRoot, logRel, executed.output);
-    writeGovernedQaFileExclusive(
+    writeGovernedQaEvidenceResultsHardLink(
       repoRoot,
       evidenceResultsRel,
       `${JSON.stringify(executionPayload, null, 2)}\n`
@@ -942,6 +992,7 @@ module.exports = {
   resolveRunTestsProcessExitCode,
   QA_RUN_NO_LONGER_CURRENT_MSG,
   QA_ALREADY_RECORDED_MSG,
+  QA_INTERRUPTED_FINALIZE_MSG,
   getStatus,
   readRunConfig,
   writeRunConfig,

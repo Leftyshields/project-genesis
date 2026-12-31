@@ -941,3 +941,166 @@ test('R11: status progression hints finish QA when newest run is incomplete', ()
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('R12: rollback and remigrate leaves stale authoritative QA ineffective', () => {
+  const root = mkdtemp();
+  try {
+    engage(root, 'wi_q');
+    const prep1 = prepLocked(root, { attempt: 1 });
+    genesis.withGenesisStoreLock(root, () =>
+      run.finalizeRunTests(root, {}, prep1, { exitCode: 0, output: 'gen1 pass\n' })
+    );
+    prepLocked(root, { attempt: 2 });
+    genesis.rollbackMigration(root, { force: true });
+    seedLegacy(root);
+    genesis.migrateLegacyRunConfig(root, { work_item_id: 'wi_q' });
+    genesis.setActiveWorkItem(root, 'wi_q');
+    const steps_completed = STEPS_BEFORE_QA.map((name) => ({
+      name,
+      completed_at: '2020-01-01T00:00:00.000Z',
+      artifacts: [],
+      artifact_content_hashes: {},
+      recoverability: 'local',
+    }));
+    genesis.updateWorkItem(root, 'wi_q', (d) => ({
+      ...d,
+      status: 'active',
+      workflow_position: 'qa',
+      delivery_outcome: null,
+      qa_latest_generation: undefined,
+      qa_execution_id: undefined,
+      steps_completed,
+      revision: d.revision + 1,
+    }));
+    genesis.writeRunConfigDerivedCache(root, genesis.readWorkItem(root, 'wi_q'), null);
+    const effective = genesis.readEffectiveQaResults(root, 'wi_q');
+    assert.strictEqual(effective.qa_incomplete, true);
+    const postRel = genesis.scopedArtifactRel('wi_q', '.ai/context/postmortem.md');
+    const closureRel = genesis.scopedArtifactRel('wi_q', '.ai/context/closure_EPH-Q.md');
+    for (const rel of [postRel, closureRel]) {
+      const full = path.join(root, rel);
+      fs.mkdirSync(path.dirname(full), { recursive: true });
+      fs.writeFileSync(full, '# Notes\n\nEnough content for gate.\n', 'utf-8');
+    }
+    assert.throws(
+      () =>
+        genesis.validateGovernedStepGateContent(root, 'postmortem', [postRel, closureRel]),
+      /incomplete/i
+    );
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('R12: hand-deleted qa_latest_generation makes effective QA incomplete and invalidates qa gate', () => {
+  const root = mkdtemp();
+  try {
+    engage(root, 'wi_delgen');
+    const prep1 = prepLocked(root);
+    genesis.withGenesisStoreLock(root, () =>
+      run.finalizeRunTests(root, {}, prep1, { exitCode: 0, output: 'pass\n' })
+    );
+    prepLocked(root, { attempt: 2 });
+    const wi0 = genesis.readWorkItem(root, 'wi_delgen');
+    delete wi0.qa_latest_generation;
+    genesis.writeWorkItem(root, wi0);
+    const effective = genesis.readEffectiveQaResults(root, 'wi_delgen');
+    assert.strictEqual(effective.qa_incomplete, true);
+    const gate = run.validateStepGate(root, 'qa', { requireOrder: false });
+    assert.strictEqual(gate.valid, false);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('R12: legacy authoritative QA without generation still passes when item never reserved', () => {
+  const root = mkdtemp();
+  try {
+    genesis.initProjectStore(root, { project_id: 'proj_leg_qa' });
+    genesis.createWorkItem(root, { work_item_id: 'wi_leg', work_item_type: 'bug' });
+    genesis.setActiveWorkItem(root, 'wi_leg');
+    const qaRel = genesis.scopedArtifactRel('wi_leg', '.ai/context/test_results.json');
+    const qaFull = path.join(root, qaRel);
+    fs.mkdirSync(path.dirname(qaFull), { recursive: true });
+    fs.writeFileSync(
+      qaFull,
+      JSON.stringify({ final_passed: true, command: 'npm test' }),
+      'utf-8'
+    );
+    genesis.updateWorkItem(root, 'wi_leg', (d) => ({
+      ...d,
+      status: 'active',
+      run_id: 'run-leg',
+      revision: d.revision + 1,
+    }));
+    const effective = genesis.readEffectiveQaResults(root, 'wi_leg');
+    assert.strictEqual(effective.qa_incomplete, undefined);
+    assert.strictEqual(effective.final_passed, true);
+    assert.notStrictEqual(effective.qa_incomplete, true);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('R12: per-run evidence results uses hard link and leaves no temp at final path on crash guard', () => {
+  const root = mkdtemp();
+  try {
+    engage(root, 'wi_hlink');
+    const prep = prepLocked(root);
+    genesis.withGenesisStoreLock(root, () =>
+      run.finalizeRunTests(root, {}, prep, { exitCode: 0, output: 'linked\n' })
+    );
+    const evidenceDir = path.join(root, prep.evidenceDirRel);
+    const names = fs.readdirSync(evidenceDir);
+    assert.ok(names.includes('test_results.json'));
+    assert.ok(!names.some((n) => n.includes('.tmp-')));
+    assert.throws(
+      () =>
+        genesis.withGenesisStoreLock(root, () =>
+          run.finalizeRunTests(root, {}, prep, { exitCode: 1, output: 'retry\n' })
+        ),
+      /already recorded/i
+    );
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('R12: status hints finish QA when first governed run is reserved only', () => {
+  const root = mkdtemp();
+  try {
+    engageThroughCodeReview(root, 'wi_first');
+    genesis.updateWorkItem(root, 'wi_first', (d) => ({
+      ...d,
+      workflow_position: 'qa',
+      revision: d.revision + 1,
+    }));
+    genesis.writeRunConfigDerivedCache(root, genesis.readWorkItem(root, 'wi_first'), null);
+    prepLocked(root);
+    const status = genesis.buildProjectStatus(root);
+    assert.match(status.active_work_item.progression_hint, /finish QA/i);
+    assert.strictEqual(status.active_work_item.workflow_next_step, 'qa');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('R12: interrupted finalize uses incomplete-recording message not already recorded', () => {
+  const root = mkdtemp();
+  try {
+    engage(root, 'wi_part');
+    const prep = prepLocked(root);
+    const logPath = path.join(root, prep.evidenceDirRel, 'test_run.log');
+    fs.mkdirSync(path.dirname(logPath), { recursive: true });
+    fs.writeFileSync(logPath, 'partial log\n', { flag: 'wx' });
+    assert.throws(
+      () =>
+        genesis.withGenesisStoreLock(root, () =>
+          run.finalizeRunTests(root, {}, prep, { exitCode: 0, output: 'more\n' })
+        ),
+      (err) => err.message === run.QA_INTERRUPTED_FINALIZE_MSG
+    );
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});

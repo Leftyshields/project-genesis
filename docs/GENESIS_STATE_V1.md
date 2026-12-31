@@ -49,7 +49,7 @@ Do not delete the lock while a Genesis command that changes state is still runni
 
 ## Governed QA test runs
 
-Each `genesis-run test` run gets its own ID and a run number when it starts. Its log and results are saved in their own folder, `.ai/context/genesis/runs/<work_item_id>/artifacts/qa_exec_<execution_id>/`, so runs never overwrite each other. You can start more than one run while QA is still in progress. Only the newest run's result counts. An older run keeps its evidence but can't replace a newer result. If the newest run never finishes, QA stays incomplete, even if an older run passed, and Genesis won't let the work item move on. Once the QA step is complete, new test runs are refused.
+Each `genesis-run test` run gets its own ID and a run number when it starts. Its log and results are saved in their own folder, `.ai/context/genesis/runs/<work_item_id>/artifacts/qa_exec_<execution_id>/`, so runs never overwrite each other. You can start more than one run while QA is still in progress. Only the newest run's result counts. An older run keeps its evidence but can't replace a newer result. If the newest run never finishes, QA stays incomplete, even if an older run passed, and Genesis won't let the work item move on. Once the QA step is complete, new test runs are refused. Older scoped `test_results.json` files that never recorded a generation or execution id still work like legacy pre-governance QA until the work item reserves a governed run.
 
 Example `backlog.json`:
 
