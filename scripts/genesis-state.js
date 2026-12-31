@@ -18,7 +18,6 @@
  *   node scripts/genesis-state.js migrate --work-item-id <id>
  *   node scripts/genesis-state.js migrate rollback [--force]
  *
- * Add --force-local-lock to any mutating command to take over a lock from another host (only after that host is done).
  *   node scripts/genesis-state.js artifact-path <step>
  */
 
@@ -43,8 +42,6 @@ function usage() {
   node scripts/genesis-state.js baseline record --evidence <path> [--note text]
   node scripts/genesis-state.js migrate --work-item-id <id>
   node scripts/genesis-state.js migrate rollback [--force]
-
-Add --force-local-lock to any mutating command to take over a lock from another host (only after that host is done).
 
 Run init-project before migrate. The legacy workflow keeps working until you migrate or start a story.`);
 }
@@ -71,10 +68,9 @@ const KNOWN_FLAGS = new Set([
   '--work-item-id',
   '--help',
   '--force',
-  '--force-local-lock',
 ]);
 
-const VALUELESS_FLAGS = new Set(['--direct-workflow', '--help', '--force', '--force-local-lock']);
+const VALUELESS_FLAGS = new Set(['--direct-workflow', '--help', '--force']);
 
 function assertNoUnknownFlags(argv, options = {}) {
   for (let i = 0; i < argv.length; i += 1) {
@@ -99,15 +95,15 @@ if (require.main === module) {
   const repoRoot = process.cwd();
   const argv = process.argv.slice(2);
   const cmd = argv[0];
-  const forceLocal = argv.includes('--force-local-lock');
-
   try {
+    if (argv.includes('--force-local-lock')) {
+      throw new Error(
+        '--force-local-lock is no longer supported; follow manual store lock recovery in docs/GENESIS_STATE_V1.md#store-lock-recovery'
+      );
+    }
     if (!cmd || cmd === '--help') {
       usage();
       process.exit(cmd ? 0 : 1);
-    }
-    if (forceLocal) {
-      genesis.assertForceLocalLockAllowedForCommand(cmd, 'state', argv);
     }
   } catch (err) {
     console.error(err.message);
@@ -115,12 +111,6 @@ if (require.main === module) {
   }
 
   try {
-    if (genesis.shouldApplyStoreLockForceLocal(repoRoot, cmd, 'state', argv)) {
-      genesis.consumeStoreLockForceLocalFromEnv(repoRoot);
-      if (forceLocal) {
-        genesis.setStoreLockForceLocalCli(repoRoot);
-      }
-    }
     const allowForce = cmd === 'migrate' && argv[1] === 'rollback';
     assertNoUnknownFlags(argv.slice(1), { allowForce });
 

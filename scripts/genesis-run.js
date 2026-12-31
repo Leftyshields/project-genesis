@@ -19,7 +19,7 @@
  *   node scripts/genesis-run.js validate-gate <step>
  *   node scripts/genesis-run.js step-complete <name> [--artifacts path,...]
  *   node scripts/genesis-run.js halt <step> <reason>
- *   node scripts/genesis-run.js test [--attempt N] [--remediation] [--force-local-lock]
+ *   node scripts/genesis-run.js test [--attempt N] [--remediation]
  */
 
 const crypto = require('crypto');
@@ -512,115 +512,6 @@ function haltRun(repoRoot, step, reason) {
   return config;
 }
 
-/** @param {string} repoRoot */
-const QA_IN_FLIGHT_FILE = '.qa_in_flight.json';
-
-function governedQaInFlightRel(repoRoot, resultsPath) {
-  return path
-    .join(path.dirname(pathRel(repoRoot, resultsPath)), QA_IN_FLIGHT_FILE)
-    .replace(/\\/g, '/');
-}
-
-const QA_IN_FLIGHT_GRACE_MS = 30_000;
-
-function readGovernedQaInFlight(repoRoot, inFlightRel) {
-  if (!gfs.existsSync(repoRoot, inFlightRel)) return null;
-  try {
-    return JSON.parse(gfs.readFileSync(repoRoot, inFlightRel, 'utf-8'));
-  } catch {
-    return { corrupt: true };
-  }
-}
-
-function qaInFlightRecordValid(record) {
-  return !!(
-    record &&
-    !record.corrupt &&
-    record.qaRunId &&
-    record.workItemId &&
-    record.hostname &&
-    Number.isInteger(record.pid) &&
-    record.pid > 0
-  );
-}
-
-function isGovernedQaInFlightOwnerLive(record, _repoRoot) {
-  if (!qaInFlightRecordValid(record)) return false;
-  if (record.hostname !== os.hostname()) {
-    return false;
-  }
-  try {
-    process.kill(record.pid, 0);
-  } catch (err) {
-    return err && err.code !== 'ESRCH';
-  }
-  if (record.startTicks != null) {
-    const liveTicks = gfs.readProcessStartTicks(record.pid);
-    if (liveTicks != null) {
-      return String(liveTicks) === String(record.startTicks);
-    }
-  }
-  if (record.startTimeMs != null) {
-    const liveMs = gfs.readProcessStartTimeMs(record.pid);
-    if (liveMs != null) {
-      return Math.abs(liveMs - Number(record.startTimeMs)) <= 2000;
-    }
-  }
-  return true;
-}
-
-function qaInFlightOrphanGraceExceeded(repoRoot, inFlightRel) {
-  try {
-    return Date.now() - gfs.statSync(repoRoot, inFlightRel).mtimeMs > QA_IN_FLIGHT_GRACE_MS;
-  } catch {
-    return false;
-  }
-}
-
-function assertGovernedQaPrepareAllowed(repoRoot, inFlightRel) {
-  if (!gfs.existsSync(repoRoot, inFlightRel)) return;
-  const existing = readGovernedQaInFlight(repoRoot, inFlightRel);
-  if (!existing) return;
-  const grace = qaInFlightOrphanGraceExceeded(repoRoot, inFlightRel);
-  if (!qaInFlightRecordValid(existing)) {
-    if (!grace) {
-      throw new Error(
-        'QA in-flight marker is corrupt or unreadable; wait for the orphan grace period, then delete .qa_in_flight.json manually if it remains. See docs/GENESIS_STATE_V1.md.'
-      );
-    }
-    gfs.unlinkSync(repoRoot, inFlightRel);
-    return;
-  }
-  if (isGovernedQaInFlightOwnerLive(existing, repoRoot)) {
-    throw new Error(
-      'Another QA test run is still running for this work item; wait for it to finish, then retry.'
-    );
-  }
-  if (existing.hostname !== os.hostname() && !genesisState()?.storeLockForceLocalOverride?.(repoRoot)) {
-    throw new Error(
-      `QA in-flight marker belongs to host ${existing.hostname}; use --force-local-lock on a mutating command only after that host is done, or delete .qa_in_flight.json manually.`
-    );
-  }
-  if (!grace) {
-    throw new Error(
-      'QA in-flight marker is stale but still within the orphan grace period; wait, then retry.'
-    );
-  }
-  gfs.unlinkSync(repoRoot, inFlightRel);
-}
-
-function releaseGovernedQaInFlightIfOurs(repoRoot, prep) {
-  if (!prep?.governed || !prep.inFlightRel) return;
-  try {
-    const cur = readGovernedQaInFlight(repoRoot, prep.inFlightRel);
-    if (cur && !cur.corrupt && cur.qaRunId === prep.qaRunId) {
-      gfs.unlinkSync(repoRoot, prep.inFlightRel);
-    }
-  } catch {
-    /* */
-  }
-}
-
 function qaResultsPath(repoRoot) {
   const gs = genesisState();
   if (gs?.activeWorkItemId(repoRoot)) {
@@ -639,14 +530,10 @@ function runTests(repoRoot, options = {}) {
   const gs = genesisState();
   if (gs?.projectWorkflowEngaged(repoRoot)) {
     const prep = gs.withGenesisStoreLock(repoRoot, () => prepareRunTests(repoRoot, options));
-    try {
-      const executed = executeRunTestsCommand(repoRoot, options, prep);
-      return gs.withGenesisStoreLock(repoRoot, () =>
-        finalizeRunTests(repoRoot, options, prep, executed)
-      );
-    } finally {
-      releaseGovernedQaInFlightIfOurs(repoRoot, prep);
-    }
+    const executed = executeRunTestsCommand(repoRoot, options, prep);
+    return gs.withGenesisStoreLock(repoRoot, () =>
+      finalizeRunTests(repoRoot, options, prep, executed)
+    );
   }
   return runTestsInner(repoRoot, options);
 }
@@ -673,7 +560,14 @@ function assertGovernedTestFinalizeAllowed(repoRoot, prep) {
     throw new Error('Run id changed during test run; refused to write qa results');
   }
   if (prep.revision != null && wi.revision !== prep.revision) {
-    throw new Error('Work item revision changed during test run; refused to write qa results');
+    const qaOnly =
+      prep.qaExecution &&
+      wi.revision >= prep.revision &&
+      wi.qa_latest_generation != null &&
+      wi.qa_latest_generation - prep.qaExecution.generation === wi.revision - prep.revision;
+    if (!qaOnly) {
+      throw new Error('Work item revision changed during test run; refused to write qa results');
+    }
   }
   if (prep.persistedConfigRunId != null) {
     const persisted = gs.readRunConfigCacheBestEffort(repoRoot, prep.workItemId);
@@ -700,41 +594,19 @@ function prepareRunTests(repoRoot, options = {}) {
   let workItemRunId = null;
   let persistedConfigRunId = null;
   let revision = null;
-  const qaRunId = crypto.randomBytes(8).toString('hex');
-  const qaStartedAt = Date.now();
-  let inFlightRel = null;
+  let qaExecution = null;
   let logFile = path.join(path.dirname(resultsPath), `test_attempt_${attempt}.log`);
+  let evidenceDirRel = null;
   if (governed && workItemId) {
     const wi = gs.readWorkItem(repoRoot, workItemId);
     workItemRunId = wi.run_id ?? null;
-    revision = wi.revision;
     const persisted = gs.readRunConfigCacheBestEffort(repoRoot, workItemId);
     persistedConfigRunId = persisted?.run_id ?? null;
-    inFlightRel = governedQaInFlightRel(repoRoot, resultsPath);
-    assertGovernedQaPrepareAllowed(repoRoot, inFlightRel);
-    const startField = gs.storeLockStartFieldForPayload();
-    logFile = path.join(path.dirname(resultsPath), `test_run_${qaRunId}.log`);
-    gfs.mkdirSync(repoRoot, path.dirname(pathRel(repoRoot, logFile)), { recursive: true });
-    gfs.writeFileSync(
-      repoRoot,
-      inFlightRel,
-      `${JSON.stringify(
-        {
-          qaRunId,
-          startedAt: qaStartedAt,
-          pid: process.pid,
-          hostname: os.hostname(),
-          startTicks: startField.startTicks,
-          startTimeMs: startField.startTimeMs,
-          logRel: pathRel(repoRoot, logFile),
-          workItemId,
-          attempt,
-        },
-        null,
-        2
-      )}\n`,
-      'utf-8'
-    );
+    qaExecution = gs.reserveGovernedQaExecution(repoRoot, workItemId);
+    revision = qaExecution.revision;
+    evidenceDirRel = gs.scopedQaExecutionDirRel(workItemId, qaExecution.executionId);
+    gfs.mkdirSync(repoRoot, evidenceDirRel, { recursive: true });
+    logFile = path.join(repoRoot, evidenceDirRel, 'test_run.log');
   }
   return {
     attempt,
@@ -747,9 +619,8 @@ function prepareRunTests(repoRoot, options = {}) {
     workItemRunId,
     persistedConfigRunId,
     revision,
-    qaRunId,
-    qaStartedAt,
-    inFlightRel,
+    qaExecution,
+    evidenceDirRel,
   };
 }
 
@@ -771,17 +642,6 @@ function executeRunTestsCommand(repoRoot, options, prep) {
 function finalizeRunTests(repoRoot, options, prep, executed) {
   const gs = genesisState();
   assertGovernedTestFinalizeAllowed(repoRoot, prep);
-  if (prep.governed && prep.inFlightRel) {
-    const inFlight = readGovernedQaInFlight(repoRoot, prep.inFlightRel);
-    if (
-      !inFlight ||
-      inFlight.qaRunId !== prep.qaRunId ||
-      inFlight.startedAt !== prep.qaStartedAt ||
-      inFlight.workItemId !== prep.workItemId
-    ) {
-      throw new Error('QA in-flight token mismatch; refused to write qa results');
-    }
-  }
   let results = {
     command: prep.testCommand,
     attempts: [],
@@ -806,11 +666,49 @@ function finalizeRunTests(repoRoot, options, prep, executed) {
   if (options.remediationAttempted) {
     results.remediation_attempted = true;
   }
-  if (prep.governed) {
+  if (prep.governed && prep.qaExecution && prep.evidenceDirRel) {
     gfs.writeFileSync(repoRoot, pathRel(repoRoot, prep.logFile), executed.output, 'utf-8');
-    if (prep.inFlightRel) {
-      gfs.unlinkSync(repoRoot, prep.inFlightRel);
+    const wiNow = gs.readWorkItem(repoRoot, prep.workItemId);
+    const latestGen = gs.workItemQaLatestGeneration(wiNow);
+    const superseded = prep.qaExecution.generation < latestGen;
+    const executionPayload = {
+      ...results,
+      execution_id: prep.qaExecution.executionId,
+      generation: prep.qaExecution.generation,
+      work_item_id: prep.workItemId,
+      run_id: prep.qaExecution.runId,
+      work_item_revision: prep.qaExecution.reservedAtRevision,
+      superseded,
+      authoritative: false,
+    };
+    const evidenceResultsRel = path.join(prep.evidenceDirRel, 'test_results.json').replace(/\\/g, '/');
+    gfs.writeFileSync(
+      repoRoot,
+      evidenceResultsRel,
+      `${JSON.stringify(executionPayload, null, 2)}\n`,
+      'utf-8'
+    );
+    if (!superseded) {
+      const authoritative = {
+        ...results,
+        execution_id: prep.qaExecution.executionId,
+        published_generation: prep.qaExecution.generation,
+        work_item_id: prep.workItemId,
+        run_id: prep.qaExecution.runId,
+      };
+      gfs.writeFileSync(
+        repoRoot,
+        prep.resultsRel,
+        `${JSON.stringify(authoritative, null, 2)}\n`,
+        'utf-8'
+      );
     }
+    return {
+      exitCode: executed.exitCode,
+      passed: executed.exitCode === 0,
+      results: superseded ? executionPayload : { ...results, published_generation: prep.qaExecution.generation },
+      superseded,
+    };
   }
   gfs.writeFileSync(repoRoot, prep.resultsRel, `${JSON.stringify(results, null, 2)}\n`, 'utf-8');
   return {
@@ -849,7 +747,7 @@ function printUsage() {
   node scripts/genesis-run.js validate-gate <step>
   node scripts/genesis-run.js step-complete <name> [--artifacts path,...]
   node scripts/genesis-run.js halt <step> <reason>
-  node scripts/genesis-run.js test [--attempt N] [--remediation] [--force-local-lock]
+  node scripts/genesis-run.js test [--attempt N] [--remediation]
   node scripts/genesis-run.js log-decision <phase> <decision> <why> <evidence> <result>
 
 Environment:
@@ -870,27 +768,11 @@ if (require.main === module) {
   const repoRoot = process.cwd();
   const argv = process.argv.slice(2);
   const cmd = argv[0];
-  const gsBoot = genesisState();
-  const forceLocal = argv.includes('--force-local-lock');
-
   try {
-    if (forceLocal && gsBoot?.assertForceLocalLockAllowedForCommand) {
-      gsBoot.assertForceLocalLockAllowedForCommand(cmd, 'run', argv);
-    }
-  } catch (err) {
-    console.error(err.message);
-    process.exit(1);
-  }
-
-  try {
-    if (
-      gsBoot?.shouldApplyStoreLockForceLocal &&
-      gsBoot.shouldApplyStoreLockForceLocal(repoRoot, cmd, 'run', argv)
-    ) {
-      gsBoot.consumeStoreLockForceLocalFromEnv(repoRoot);
-      if (forceLocal) {
-        gsBoot.setStoreLockForceLocalCli(repoRoot);
-      }
+    if (argv.includes('--force-local-lock')) {
+      throw new Error(
+        '--force-local-lock is no longer supported; follow manual store lock recovery in docs/GENESIS_STATE_V1.md#store-lock-recovery'
+      );
     }
 
     if (!cmd || cmd === '--help' || cmd === '-h') {
@@ -988,9 +870,6 @@ module.exports = {
   prepareRunTests,
   executeRunTestsCommand,
   finalizeRunTests,
-  releaseGovernedQaInFlightIfOurs,
-  assertGovernedQaPrepareAllowed,
-  governedQaInFlightRel,
   assertGovernedTestFinalizeAllowed,
   getStatus,
   readRunConfig,

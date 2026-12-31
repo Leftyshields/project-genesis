@@ -98,6 +98,10 @@ Concurrent updates must end at revision **44** (four processes times eight updat
 | 9 Reconcile revisit | Out of v1 scope (D10 contract OPEN) |
 | 10 Epic two stories | `scripts/genesis-state-scenario10.e2e.test.js` |
 
+## Store lock recovery (RATIFIED, Brian 2026-12-30)
+
+Genesis uses conservative, fail-closed store locking: mutating commands acquire `.genesis/project/.store.lock` exclusively via temp plus `link()` and never delete an existing lock automatically. Operators recover manually after all writers stop. This revises the earlier hardening goal of automatic abandonment recovery. It does not change D4, D11, or D15. Fencing tokens remain deferred to D13; OS-level file locks may be considered later.
+
 ## D15 migration (RATIFIED, Brian 2026-12-30)
 
 v1 provides `migrate`, `migrate rollback`, and `rollbackMigration` only. Migrations must be non-destructive, repeatable, and recoverable. No automatic upgrade on `genesis-run init` (full upgrade mechanism deferred).

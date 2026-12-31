@@ -269,9 +269,9 @@ sh scripts/verify-genesis.sh
 
 ## Troubleshooting
 
-### Store lock errors (`.store.lock` / `.store.lock.reclaim`)
+### Store lock errors (`.store.lock`)
 
-If `genesis-state` or `genesis-run` reports `store lock is busy`, see [Store lock recovery](docs/GENESIS_STATE_V1.md#store-lock-recovery). In short, run `ps aux | grep genesis` on this machine. Genesis usually clears locks left by a crash on its own. Delete a lock file by hand only when its process is no longer running on this machine. If the lock belongs to another host and that host is done, add `--force-local-lock` to a single command that changes state, or set `GENESIS_STORE_LOCK_FORCE_LOCAL=1`. Either way, the override applies only to this repository. Read-only commands such as `status` don't accept it.
+If `genesis-state` or `genesis-run` reports `store lock is busy`, see [Store lock recovery](docs/GENESIS_STATE_V1.md#store-lock-recovery). Genesis does not take over an existing lock automatically. Stop all Genesis writers on every host, confirm nothing is still running, then delete `.genesis/project/.store.lock` and any leftover `.store.lock.reclaim*` or `.store.lock.tmp-*` files from older versions. Read-only commands such as `status` still work while the store is busy.
 
 ## Documentation
 

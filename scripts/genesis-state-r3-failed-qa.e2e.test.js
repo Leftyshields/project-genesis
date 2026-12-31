@@ -118,7 +118,8 @@ test('R3: failed QA flow allows postmortem with failed delivery and blocks depen
     assert.strictEqual(qaJson.final_passed, false);
     const logRel = qaJson.attempts[0]?.log_file;
     assert.ok(logRel, 'QA results must record a log file path');
-    assert.match(path.basename(logRel), /^test_run_/);
+    assert.strictEqual(path.basename(logRel), 'test_run.log');
+    assert.ok(logRel.includes('qa_exec_'));
     assert.ok(fs.existsSync(path.join(root, logRel)), 'QA log must be scoped with test results');
 
     assert.throws(() => {

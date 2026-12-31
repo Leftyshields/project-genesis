@@ -31,26 +31,27 @@ When governance is engaged, `status` can also repair derived state. It rebuilds 
 
 ## Store lock recovery
 
-Genesis uses `.genesis/project/.store.lock` (exclusive store lock) and, briefly during stale-lock reclaim, `.genesis/project/.store.lock.reclaim`. Both are gitignored and must not be committed. During lock publish, Genesis may also write gitignored temp files named `.store.lock.tmp-<pid>-<start>-<token>` in the same directory; after 30 seconds of age, sweeps remove only temps whose creator process is dead or unknown on this host (live creators are skipped).
+Genesis uses a single exclusive store lock file at `.genesis/project/.store.lock`. Mutating commands publish the lock atomically using a private temp file plus `link()` with `O_EXCL`. If the lock file already exists, Genesis **refuses** the mutation. It never deletes or reclaims an existing lock automatically, no matter how old the file is, whether the pid looks dead, or which host wrote it. An unavailable store is better than a corrupted store.
 
-Ordinary commands recover on their own when a crashed process left a stale lock or reclaim file on **this machine**. That covers a lock whose process is gone, an empty or malformed lock after a short wait (30 seconds), and a process number that was reused by a new program. On Linux, Genesis confirms reuse by comparing `/proc/<pid>/stat` process start time. On other systems it can't confirm reuse and reports the start time as unknown. Genesis clears a reclaim file right away when the process that created it on this machine is gone. If that process can't be identified, Genesis clears the file after five minutes. A reclaim file from another host is cleared after five minutes only when you use the force-local override for this repository. A reclaim file from a running process on this machine is never cleared. Genesis never takes over a lock held by a running process on this machine.
+While the lock is busy, read-only inspection (`status`, `eligible`, `artifact-path`, `validate-gate`) still works and does not write recovery files or change lock state.
 
-**Lock file format:** Normal locks use four lines: pid, hostname, token (hex), then process start time (clock ticks on Linux, milliseconds elsewhere). Legacy locks have only two lines (pid and hostname); Genesis reclaims them when that pid is dead on this host.
+**Lock file format (informational):** Normal locks use four lines: pid, hostname, token (hex), then process start time (clock ticks on Linux, milliseconds elsewhere). Legacy locks may have only pid and hostname. Busy errors include whatever could be read safely for operators.
 
-**Force-local override:** Only mutating commands accept `--force-local-lock` or `GENESIS_STORE_LOCK_FORCE_LOCAL=1` for the current repository. For `genesis-state.js` that is `init-project`, `work-item create`, `backlog set`, `approve-start`, `start-story`, `start-one-off`, `clear-halt`, `baseline record`, `migrate`, and `migrate rollback`. For `genesis-run.js` that is `init`, `step-complete`, `halt`, `test`, and `log-decision`. Read-only commands such as `status`, `eligible`, `artifact-path`, and `validate-gate` reject the flag and ignore the environment variable.
+**Manual recovery** when you see `store lock is busy`:
 
-If you still see `store lock is busy` in the error message:
+1. Stop every `genesis-state` and `genesis-run` process on **every** host that uses this repository. Make sure nothing new starts.
+2. Confirm the owner shown in the error is gone (check pid on the listed host).
+3. Delete `.genesis/project/.store.lock` only after step 1.
+4. Optionally remove leftover files from older Genesis versions in the same directory: `.store.lock.reclaim`, `.store.lock.reclaim.gen-*`, and `.store.lock.tmp-*`. Leftover temp files from a crashed acquire never block a new acquire; you may ignore them or delete them after the holder is stopped.
+5. Retry your command.
 
-1. Confirm no `genesis-state` or `genesis-run` process is still running on this machine, for example: `ps aux | grep genesis`.
-2. Open the lock file. Line 1 is pid, line 2 is hostname. Lines 3 and 4 are token and process start time when present (legacy locks may have only lines 1 and 2). If the hostname is **not** this machine, do not delete the lock just because the pid is missing locally. That lock belongs to another host. Either wait for that host to finish or set `GENESIS_STORE_LOCK_FORCE_LOCAL=1` (or pass `--force-local-lock` on a single mutating command) only after you have confirmed that host is done. This tells Genesis to treat a lock from another host as reclaimable on this machine for that command and repository only. `status`, `eligible`, `artifact-path`, and `validate-gate` reject `--force-local-lock` and ignore the environment variable.
-3. If the hostname is this machine and the pid is not running, retry the command (Genesis should reclaim automatically). Genesis clears a reclaim file right away when its process is gone, or after five minutes if that process can't be identified. A reclaim guard left by a process that is still running on this machine keeps the store busy; `--force-local-lock` does not remove a reclaim file held by a running process on this machine. Stop the stuck process first (line 1 of `.store.lock.reclaim` is the guard token; line 2 is the pid). If a guard is still there after that, delete `.genesis/project/.store.lock.reclaim` and retry.
-4. As a last resort on this machine only, when the pid is dead, you may delete `.genesis/project/.store.lock` manually.
-
-Do not delete lock files while another genesis command is active.
+Do not delete the lock while a Genesis writer is still running.
 
 ## Governed QA test runs
 
-Only one QA test run can be in progress for a work item at a time. Each run writes its own log (`test_run_<id>.log`). If you start a second run while the first is still going, Genesis refuses it. Wait for the first run to finish, then retry. If the first run crashed, the next prepare clears a stale marker after the 30-second orphan grace when the owner process is gone on this host. A marker from another host needs `--force-local-lock` on a mutating command after that host is finished, or you may delete `.qa_in_flight.json` under that run's artifacts directory manually.
+Governed `genesis-run test` uses a monotonic **QA generation** per work item. Each run gets a unique execution id (`randomUUID`) and its own evidence directory under `.ai/context/genesis/runs/<work_item_id>/artifacts/qa_exec_<execution_id>/` (log plus `test_results.json`). Concurrent test runs are allowed.
+
+`npm test` runs without the store lock. Prepare reserves the next generation under the lock; finalize takes the lock briefly and updates the authoritative scoped `test_results.json` only when this execution's generation is still the latest **and** the work item is still open with the same run id and revision. Older executions keep their evidence but cannot supersede a newer one. If the newest execution never finalizes, QA stays **incomplete** even when an older run passed; gates do not treat stale passes as current.
 
 Example `backlog.json`:
 

@@ -143,8 +143,9 @@ test('governed test finalize merges attempts instead of dropping prior results',
     assert.strictEqual(saved.attempts.length, 2);
     assert.strictEqual(saved.attempts[0].attempt, 1);
     assert.strictEqual(saved.final_passed, true);
-    assert.match(path.basename(saved.attempts[1].log_file), /^test_run_/);
+    assert.strictEqual(path.basename(saved.attempts[1].log_file), 'test_run.log');
     assert.ok(fs.existsSync(path.join(root, saved.attempts[1].log_file)));
+    assert.ok(saved.attempts[1].log_file.includes('qa_exec_'));
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -260,24 +261,64 @@ test('governed test finalize rejects active work item switch', () => {
   }
 });
 
-test('second governed QA prepare refused while first run is in flight', () => {
+test('concurrent governed QA prepares get distinct generations and evidence dirs', () => {
   const root = mkdtemp();
   try {
-    engage(root, 'wi_inflight');
+    engage(root, 'wi_overlap');
     const prep1 = prepLocked(root, { attempt: 1 });
-    assert.throws(() => prepLocked(root, { attempt: 2 }), /still running/);
-    genesis.withGenesisStoreLock(root, () =>
-      run.finalizeRunTests(root, {}, prep1, { exitCode: 0, output: 'first run\n' })
-    );
     const prep2 = prepLocked(root, { attempt: 2 });
-    assert.ok(prep2.qaRunId);
-    assert.notStrictEqual(prep2.qaRunId, prep1.qaRunId);
+    assert.notStrictEqual(prep1.qaExecution.executionId, prep2.qaExecution.executionId);
+    assert.ok(prep2.qaExecution.generation > prep1.qaExecution.generation);
+    assert.notStrictEqual(prep1.evidenceDirRel, prep2.evidenceDirRel);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
 
-test('refused governed QA finalize releases in-flight marker when still ours', () => {
+test('older QA execution cannot supersede newer authoritative result (B finishes failed, A passes)', () => {
+  const root = mkdtemp();
+  try {
+    engage(root, 'wi_ab');
+    const prepA = prepLocked(root, { attempt: 1 });
+    const prepB = prepLocked(root, { attempt: 2 });
+    genesis.withGenesisStoreLock(root, () =>
+      run.finalizeRunTests(root, {}, prepB, { exitCode: 1, output: 'fail b\n' })
+    );
+    genesis.withGenesisStoreLock(root, () =>
+      run.finalizeRunTests(root, {}, prepA, { exitCode: 0, output: 'pass a\n' })
+    );
+    const qaRel = genesis.artifactWritePath(root, 'qa');
+    const authoritative = JSON.parse(fs.readFileSync(path.join(root, qaRel), 'utf-8'));
+    assert.strictEqual(authoritative.final_passed, false);
+    assert.strictEqual(authoritative.published_generation, prepB.qaExecution.generation);
+    const aEvidence = path.join(root, prepA.evidenceDirRel, 'test_results.json');
+    const aSaved = JSON.parse(fs.readFileSync(aEvidence, 'utf-8'));
+    assert.strictEqual(aSaved.superseded, true);
+    assert.strictEqual(aSaved.final_passed, true);
+    assert.ok(fs.existsSync(path.join(root, prepB.evidenceDirRel, 'test_results.json')));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('newest QA execution left unfinished leaves QA incomplete even when an older passed', () => {
+  const root = mkdtemp();
+  try {
+    engage(root, 'wi_incomplete');
+    const prepOld = prepLocked(root);
+    genesis.withGenesisStoreLock(root, () =>
+      run.finalizeRunTests(root, {}, prepOld, { exitCode: 0, output: 'old pass\n' })
+    );
+    prepLocked(root, { attempt: 2 });
+    const effective = genesis.readEffectiveQaResults(root, 'wi_incomplete');
+    assert.strictEqual(effective.qa_incomplete, true);
+    assert.strictEqual(effective.final_passed, false);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('governed QA finalize refused when work item halted', () => {
   const root = mkdtemp();
   try {
     engage(root, 'wi_fin_marker');
@@ -289,111 +330,35 @@ test('refused governed QA finalize releases in-flight marker when still ours', (
       halt_reason: 'x',
       revision: d.revision + 1,
     }));
-    try {
-      genesis.withGenesisStoreLock(root, () =>
-        run.finalizeRunTests(root, {}, prep, { exitCode: 0, output: '' })
-      );
-      assert.fail('expected halt error');
-    } catch (err) {
-      assert.match(String(err.message), /halted/);
-    } finally {
-      run.releaseGovernedQaInFlightIfOurs(root, prep);
-    }
-    assert.ok(!fs.existsSync(path.join(root, prep.inFlightRel)));
-    prepLocked(root, { attempt: 2 });
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
-});
-
-test('governed QA in-flight marker with reused pid but wrong startTicks is not live', () => {
-  const root = mkdtemp();
-  try {
-    engage(root, 'wi_pid_reuse');
-    const prep1 = prepLocked(root);
-    const inFlightAbs = path.join(root, prep1.inFlightRel);
-    const stale = JSON.parse(fs.readFileSync(inFlightAbs, 'utf-8'));
-    stale.startTicks = '0';
-    stale.startTimeMs = 1;
-    fs.writeFileSync(inFlightAbs, `${JSON.stringify(stale, null, 2)}\n`, 'utf-8');
-    const aged = new Date(Date.now() - 35_000);
-    fs.utimesSync(inFlightAbs, aged, aged);
-    const prep2 = prepLocked(root, { attempt: 2 });
-    assert.ok(prep2.qaRunId);
-    assert.notStrictEqual(prep2.qaRunId, prep1.qaRunId);
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
-});
-
-test('foreign-host QA in-flight marker requires force-local', () => {
-  const root = mkdtemp();
-  try {
-    engage(root, 'wi_foreign_marker');
-    const inFlightRel = run.governedQaInFlightRel(
-      root,
-      path.join(root, genesis.artifactWritePath(root, 'qa'))
+    assert.throws(
+      () =>
+        genesis.withGenesisStoreLock(root, () =>
+          run.finalizeRunTests(root, {}, prep, { exitCode: 0, output: '' })
+        ),
+      /halted/
     );
-    fs.mkdirSync(path.dirname(path.join(root, inFlightRel)), { recursive: true });
-    fs.writeFileSync(
-      path.join(root, inFlightRel),
-      `${JSON.stringify(
-        {
-          qaRunId: 'foreign-run',
-          startedAt: Date.now(),
-          pid: 999999,
-          hostname: 'other-host.example',
-          startTicks: '0',
-          workItemId: 'wi_foreign_marker',
-          attempt: 1,
-        },
-        null,
-        2
-      )}\n`,
-      'utf-8'
-    );
-    assert.throws(() => prepLocked(root), /belongs to host/);
-  } finally {
-    genesis.__resetStoreLockForceLocalForTests();
-    fs.rmSync(root, { recursive: true, force: true });
-  }
-});
-
-test('corrupt QA in-flight marker fails closed before grace', () => {
-  const root = mkdtemp();
-  try {
-    engage(root, 'wi_corrupt_marker');
-    const prep0 = prepLocked(root);
-    const inFlightRel = prep0.inFlightRel;
-    fs.writeFileSync(path.join(root, inFlightRel), 'not-json\n', 'utf-8');
-    assert.throws(() => prepLocked(root), /corrupt or unreadable/);
+    const qaRel = genesis.artifactWritePath(root, 'qa');
+    assert.ok(!fs.existsSync(path.join(root, qaRel)));
+    assert.ok(!fs.existsSync(path.join(root, prep.evidenceDirRel, 'test_run.log')));
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
 
-test('overlapping governed QA runs keep distinct log paths and results', () => {
+test('overlapping governed QA runs keep distinct evidence paths', () => {
   const root = mkdtemp();
   try {
-    engage(root, 'wi_overlap');
+    engage(root, 'wi_paths');
     const prep1 = prepLocked(root, { attempt: 1 });
-    let secondPrepared = false;
-    try {
-      prepLocked(root, { attempt: 2 });
-      secondPrepared = true;
-    } catch (err) {
-      assert.match(String(err.message), /still running/);
-    }
-    assert.strictEqual(secondPrepared, false);
+    const prep2 = prepLocked(root, { attempt: 2 });
     genesis.withGenesisStoreLock(root, () =>
-      run.finalizeRunTests(root, {}, prep1, { exitCode: 0, output: 'winner\n' })
+      run.finalizeRunTests(root, {}, prep2, { exitCode: 0, output: 'winner\n' })
     );
     const qaRel = genesis.artifactWritePath(root, 'qa');
     const saved = JSON.parse(fs.readFileSync(path.join(root, qaRel), 'utf-8'));
     assert.strictEqual(saved.final_passed, true);
-    assert.strictEqual(saved.attempts.length, 1);
-    assert.match(path.basename(saved.attempts[0].log_file), /^test_run_/);
-    assert.ok(fs.existsSync(path.join(root, saved.attempts[0].log_file)));
+    assert.ok(fs.existsSync(path.join(root, prep1.evidenceDirRel)));
+    assert.ok(fs.existsSync(path.join(root, prep2.evidenceDirRel, 'test_run.log')));
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
