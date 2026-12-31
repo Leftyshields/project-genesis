@@ -45,8 +45,12 @@ function engage(root, wiId) {
   genesis.writeRunConfigDerivedCache(root, genesis.readWorkItem(root, wiId), null);
 }
 
+function prepLocked(root, options = { attempt: 1, testCommand: 'npm test' }) {
+  return genesis.withGenesisStoreLock(root, () => run.prepareRunTests(root, options));
+}
+
 function mockPrepExecute(root, overrides = {}) {
-  const prep = run.prepareRunTests(root, { attempt: 1, testCommand: 'npm test' });
+  const prep = prepLocked(root);
   const prepMerged = { ...prep, ...overrides };
   const executed = { exitCode: 0, output: 'ok\n' };
   return { prep: prepMerged, executed };
@@ -130,7 +134,7 @@ test('governed test finalize merges attempts instead of dropping prior results',
       }),
       'utf-8'
     );
-    const prep = run.prepareRunTests(root, { attempt: 2, testCommand: 'npm test' });
+    const prep = prepLocked(root, { attempt: 2, testCommand: 'npm test' });
     const executed = { exitCode: 0, output: 'pass\n' };
     genesis.withGenesisStoreLock(root, () =>
       run.finalizeRunTests(root, { remediationAttempted: false }, prep, executed)
@@ -139,8 +143,8 @@ test('governed test finalize merges attempts instead of dropping prior results',
     assert.strictEqual(saved.attempts.length, 2);
     assert.strictEqual(saved.attempts[0].attempt, 1);
     assert.strictEqual(saved.final_passed, true);
-    const logRel = path.join(path.dirname(qaRel), 'test_attempt_2.log').replace(/\\/g, '/');
-    assert.ok(fs.existsSync(path.join(root, logRel)));
+    assert.match(path.basename(saved.attempts[1].log_file), /^test_run_/);
+    assert.ok(fs.existsSync(path.join(root, saved.attempts[1].log_file)));
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -150,7 +154,7 @@ test('governed test finalize rejects revision change during npm test', () => {
   const root = mkdtemp();
   try {
     engage(root, 'wi_rev');
-    const prep = run.prepareRunTests(root, { attempt: 1, testCommand: 'npm test' });
+    const prep = prepLocked(root);
     genesis.updateWorkItem(root, 'wi_rev', (d) => ({ ...d, revision: d.revision + 1 }));
     const executed = { exitCode: 0, output: 'ok\n' };
     assert.throws(
@@ -163,7 +167,7 @@ test('governed test finalize rejects revision change during npm test', () => {
 });
 
 function finalizeWithoutNpm(root, prepOverrides = {}) {
-  const prep = { ...run.prepareRunTests(root, { attempt: 1, testCommand: 'npm test' }), ...prepOverrides };
+  const prep = { ...prepLocked(root), ...prepOverrides };
   const executed = { exitCode: 0, output: 'ok\n' };
   genesis.withGenesisStoreLock(root, () =>
     run.finalizeRunTests(root, { remediationAttempted: false }, prep, executed)
@@ -226,7 +230,7 @@ test('governed test finalize still checks persisted scoped run_config run_id', (
     const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf-8'));
     cfg.run_id = 'run-persist';
     fs.writeFileSync(cfgPath, JSON.stringify(cfg), 'utf-8');
-    const prep = run.prepareRunTests(root, { attempt: 1, testCommand: 'npm test' });
+    const prep = prepLocked(root);
     cfg.run_id = 'run-changed';
     fs.writeFileSync(cfgPath, JSON.stringify(cfg), 'utf-8');
     const executed = { exitCode: 0, output: 'x' };
@@ -244,13 +248,57 @@ test('governed test finalize rejects active work item switch', () => {
   try {
     engage(root, 'wi_a');
     genesis.createWorkItem(root, { work_item_id: 'wi_b', work_item_type: 'bug' });
-    const prep = run.prepareRunTests(root, { attempt: 1, testCommand: 'npm test' });
+    const prep = prepLocked(root);
     genesis.setActiveWorkItem(root, 'wi_b');
     const executed = { exitCode: 0, output: 'x' };
     assert.throws(
       () => run.finalizeRunTests(root, {}, prep, executed),
       /Active work item changed/
     );
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('second governed QA prepare refused while first run is in flight', () => {
+  const root = mkdtemp();
+  try {
+    engage(root, 'wi_inflight');
+    const prep1 = prepLocked(root, { attempt: 1 });
+    assert.throws(() => prepLocked(root, { attempt: 2 }), /in flight/);
+    genesis.withGenesisStoreLock(root, () =>
+      run.finalizeRunTests(root, {}, prep1, { exitCode: 0, output: 'first run\n' })
+    );
+    const prep2 = prepLocked(root, { attempt: 2 });
+    assert.ok(prep2.qaRunId);
+    assert.notStrictEqual(prep2.qaRunId, prep1.qaRunId);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('overlapping governed QA runs keep distinct log paths and results', () => {
+  const root = mkdtemp();
+  try {
+    engage(root, 'wi_overlap');
+    const prep1 = prepLocked(root, { attempt: 1 });
+    let secondPrepared = false;
+    try {
+      prepLocked(root, { attempt: 2 });
+      secondPrepared = true;
+    } catch (err) {
+      assert.match(String(err.message), /in flight/);
+    }
+    assert.strictEqual(secondPrepared, false);
+    genesis.withGenesisStoreLock(root, () =>
+      run.finalizeRunTests(root, {}, prep1, { exitCode: 0, output: 'winner\n' })
+    );
+    const qaRel = genesis.artifactWritePath(root, 'qa');
+    const saved = JSON.parse(fs.readFileSync(path.join(root, qaRel), 'utf-8'));
+    assert.strictEqual(saved.final_passed, true);
+    assert.strictEqual(saved.attempts.length, 1);
+    assert.match(path.basename(saved.attempts[0].log_file), /^test_run_/);
+    assert.ok(fs.existsSync(path.join(root, saved.attempts[0].log_file)));
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

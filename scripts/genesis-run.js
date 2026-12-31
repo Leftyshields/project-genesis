@@ -22,6 +22,8 @@
  *   node scripts/genesis-run.js test [--attempt N] [--remediation] [--force-local-lock]
  */
 
+const crypto = require('crypto');
+const os = require('os');
 const path = require('path');
 const gfs = require('../lib/genesis-fs.js');
 const { spawnSync } = require('child_process');
@@ -511,6 +513,34 @@ function haltRun(repoRoot, step, reason) {
 }
 
 /** @param {string} repoRoot */
+const QA_IN_FLIGHT_FILE = '.qa_in_flight.json';
+
+function governedQaInFlightRel(repoRoot, resultsPath) {
+  return path
+    .join(path.dirname(pathRel(repoRoot, resultsPath)), QA_IN_FLIGHT_FILE)
+    .replace(/\\/g, '/');
+}
+
+function readGovernedQaInFlight(repoRoot, inFlightRel) {
+  if (!gfs.existsSync(repoRoot, inFlightRel)) return null;
+  try {
+    return JSON.parse(gfs.readFileSync(repoRoot, inFlightRel, 'utf-8'));
+  } catch {
+    return null;
+  }
+}
+
+function isGovernedQaInFlightOwnerLive(record) {
+  if (!record?.pid) return false;
+  if (record.hostname && record.hostname !== os.hostname()) return true;
+  try {
+    process.kill(record.pid, 0);
+    return true;
+  } catch (err) {
+    return err && err.code !== 'ESRCH';
+  }
+}
+
 function qaResultsPath(repoRoot) {
   const gs = genesisState();
   if (gs?.activeWorkItemId(repoRoot)) {
@@ -579,7 +609,6 @@ function prepareRunTests(repoRoot, options = {}) {
     throw new Error('Only "npm test" is supported for testCommand');
   }
   const resultsPath = qaResultsPath(repoRoot);
-  const logFile = path.join(path.dirname(resultsPath), `test_attempt_${attempt}.log`);
   const resultsRel = pathRel(repoRoot, resultsPath);
   const gs = genesisState();
   const governed = !!(gs && gs.projectWorkflowEngaged(repoRoot));
@@ -587,12 +616,44 @@ function prepareRunTests(repoRoot, options = {}) {
   let workItemRunId = null;
   let persistedConfigRunId = null;
   let revision = null;
+  const qaRunId = crypto.randomBytes(8).toString('hex');
+  const qaStartedAt = Date.now();
+  let inFlightRel = null;
+  let logFile = path.join(path.dirname(resultsPath), `test_attempt_${attempt}.log`);
   if (governed && workItemId) {
     const wi = gs.readWorkItem(repoRoot, workItemId);
     workItemRunId = wi.run_id ?? null;
     revision = wi.revision;
     const persisted = gs.readRunConfigCacheBestEffort(repoRoot, workItemId);
     persistedConfigRunId = persisted?.run_id ?? null;
+    inFlightRel = governedQaInFlightRel(repoRoot, resultsPath);
+    const existing = readGovernedQaInFlight(repoRoot, inFlightRel);
+    if (existing) {
+      if (isGovernedQaInFlightOwnerLive(existing)) {
+        throw new Error('Another QA test run is in flight for this work item');
+      }
+      gfs.unlinkSync(repoRoot, inFlightRel);
+    }
+    logFile = path.join(path.dirname(resultsPath), `test_run_${qaRunId}.log`);
+    gfs.mkdirSync(repoRoot, path.dirname(pathRel(repoRoot, logFile)), { recursive: true });
+    gfs.writeFileSync(
+      repoRoot,
+      inFlightRel,
+      `${JSON.stringify(
+        {
+          qaRunId,
+          startedAt: qaStartedAt,
+          pid: process.pid,
+          hostname: os.hostname(),
+          logRel: pathRel(repoRoot, logFile),
+          workItemId,
+          attempt,
+        },
+        null,
+        2
+      )}\n`,
+      'utf-8'
+    );
   }
   return {
     attempt,
@@ -605,6 +666,9 @@ function prepareRunTests(repoRoot, options = {}) {
     workItemRunId,
     persistedConfigRunId,
     revision,
+    qaRunId,
+    qaStartedAt,
+    inFlightRel,
   };
 }
 
@@ -626,6 +690,17 @@ function executeRunTestsCommand(repoRoot, options, prep) {
 function finalizeRunTests(repoRoot, options, prep, executed) {
   const gs = genesisState();
   assertGovernedTestFinalizeAllowed(repoRoot, prep);
+  if (prep.governed && prep.inFlightRel) {
+    const inFlight = readGovernedQaInFlight(repoRoot, prep.inFlightRel);
+    if (
+      !inFlight ||
+      inFlight.qaRunId !== prep.qaRunId ||
+      inFlight.startedAt !== prep.qaStartedAt ||
+      inFlight.workItemId !== prep.workItemId
+    ) {
+      throw new Error('QA in-flight token mismatch; refused to write qa results');
+    }
+  }
   let results = {
     command: prep.testCommand,
     attempts: [],
@@ -652,6 +727,9 @@ function finalizeRunTests(repoRoot, options, prep, executed) {
   }
   if (prep.governed) {
     gfs.writeFileSync(repoRoot, pathRel(repoRoot, prep.logFile), executed.output, 'utf-8');
+    if (prep.inFlightRel) {
+      gfs.unlinkSync(repoRoot, prep.inFlightRel);
+    }
   }
   gfs.writeFileSync(repoRoot, prep.resultsRel, `${JSON.stringify(results, null, 2)}\n`, 'utf-8');
   return {

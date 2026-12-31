@@ -5,6 +5,7 @@
 .genesis/project/.store.lock
 .genesis/project/.store.lock.reclaim
 .genesis/project/.store.lock.tmp-*
+.genesis/project/.store.lock.reclaim.tmp-*
 .genesis/project/work_items/.*.lock
 .genesis/project/**/.*.tmp
 
