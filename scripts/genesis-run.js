@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Genesis workflow orchestrator — mode flags, run state, and test execution.
+ * Genesis workflow orchestrator: mode flags, run state, and test execution.
  *
  * Mode resolution (high → low priority):
  *   1. CLI --interactive (wins if both --interactive and --autonomous are passed)
@@ -69,7 +69,7 @@ const STEP_ORDER = [
   'postmortem',
 ];
 
-/** Required artifact paths (relative to repo root) per step — legacy layout. */
+/** Required artifact paths (relative to repo root) per step, legacy layout. */
 const STEP_ARTIFACTS = {
   capture: ['.ai/context/last_capture.md'],
   explore: ['.ai/context/last_explore.md'],
@@ -114,10 +114,16 @@ function contextPath(repoRoot, ...parts) {
 function readRunConfig(repoRoot) {
   const gs = genesisState();
   if (gs?.projectWorkflowEngaged(repoRoot)) {
+    const recovered = gs.recoverRunState(repoRoot);
+    if (recovered.config) {
+      return recovered.config;
+    }
+    const filePath = runConfigFilePath(repoRoot);
+    if (!fs.existsSync(filePath)) return null;
     try {
-      gs.recoverRunState(repoRoot);
+      return JSON.parse(fs.readFileSync(filePath, 'utf-8'));
     } catch {
-      /* best effort */
+      return gs.readRunConfigCacheBestEffort?.(repoRoot, gs.activeWorkItemId(repoRoot)) ?? null;
     }
   }
   const filePath = runConfigFilePath(repoRoot);
@@ -395,10 +401,28 @@ function initRun(repoRoot, options = {}) {
  * @param {{ skipGateCheck?: boolean }} options
  */
 function stepComplete(repoRoot, stepName, artifacts = [], options = {}) {
-  const gsEarly = genesisState();
-  if (gsEarly?.projectWorkflowEngaged(repoRoot)) {
-    gsEarly.recoverRunState(repoRoot);
+  const gs = genesisState();
+  const gateArtifacts = mergeGateArtifacts(stepName, artifacts, repoRoot);
+
+  if (gs?.projectWorkflowEngaged(repoRoot) && gs.activeWorkItemId(repoRoot)) {
+    if (!options.skipGateCheck) {
+      const gate = validateStepGate(repoRoot, stepName, {
+        artifacts: gateArtifacts,
+        requireOrder: false,
+      });
+      if (!gate.valid) {
+        throw new Error(`Step gate failed for "${stepName}": missing ${gate.missing.join(', ')}`);
+      }
+    }
+    const result = gs.completeGovernedStep(repoRoot, {
+      stepName,
+      gateArtifacts,
+      skipGateCheck: true,
+      logDecisionRow: () => logStepComplete(repoRoot, stepName, gateArtifacts),
+    });
+    return result.config;
   }
+
   const config = readRunConfig(repoRoot);
   if (!config) {
     throw new Error('run_config.json missing; run `genesis-run.js init` first');
@@ -407,9 +431,7 @@ function stepComplete(repoRoot, stepName, artifacts = [], options = {}) {
     throw new Error(`Run halted at ${config.halt_step}: ${config.halt_reason}`);
   }
 
-  const next = gsEarly?.projectWorkflowEngaged(repoRoot)
-    ? gsEarly.governedExpectedNextStep(repoRoot, config)
-    : expectedNextStep(config);
+  const next = expectedNextStep(config);
   if (next === null && runWorkflowComplete(config)) {
     throw new Error(
       'Run already completed postmortem; start a new run or use recovery explicitly'
@@ -418,8 +440,6 @@ function stepComplete(repoRoot, stepName, artifacts = [], options = {}) {
   if (next && next !== stepName) {
     throw new Error(`Step order violation: expected "${next}", got "${stepName}"`);
   }
-
-  const gateArtifacts = mergeGateArtifacts(stepName, artifacts, repoRoot);
 
   if (!options.skipGateCheck) {
     const gate = validateStepGate(repoRoot, stepName, {
@@ -431,32 +451,14 @@ function stepComplete(repoRoot, stepName, artifacts = [], options = {}) {
     }
   }
 
-  const recordedArtifacts = gateArtifacts;
-  const gs = genesisState();
-  const workItemId = gs?.activeWorkItemId(repoRoot) || config.work_item_id || null;
-
-  const stepRecord = {
+  config.steps.push({
     name: stepName,
     status: 'completed',
     completed_at: new Date().toISOString(),
-    artifacts: recordedArtifacts,
-    work_item_id: workItemId,
-    run_id: config.run_id,
-    state_revision: null,
-  };
-  config.steps.push(stepRecord);
-
-  if (gs && workItemId && gs.projectWorkflowEngaged(repoRoot)) {
-    const persisted = gs.persistStepCompletion(repoRoot, {
-      stepName,
-      artifacts: recordedArtifacts,
-      config,
-    });
-    stepRecord.state_revision = persisted.state_revision;
-  } else {
-    writeRunConfig(repoRoot, config);
-  }
-  logStepComplete(repoRoot, stepName, recordedArtifacts);
+    artifacts: gateArtifacts,
+  });
+  writeRunConfig(repoRoot, config);
+  logStepComplete(repoRoot, stepName, gateArtifacts);
   return readRunConfig(repoRoot) || config;
 }
 

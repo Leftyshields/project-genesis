@@ -120,21 +120,24 @@ For real-world workflow examples and common mistakes, see [Workflow Course](docs
 
 ## Project and story state (v1, local)
 
-Instantiated apps include [docs/GENESIS_STATE_V1.md](docs/GENESIS_STATE_V1.md) (summary and links). Design depth lives in the [Project Genesis repo](https://github.com/Leftyshields/project-genesis/tree/main/docs/design) (`genesis-state-foundation.md`, `genesis-state-foundation-v1-choices.md`).
+Genesis can now track a whole project as a backlog of stories. You approve each story before it starts, and Genesis keeps each story's progress and files separate. This version runs locally for one creator. See [Genesis State v1](docs/GENESIS_STATE_V1.md) for a short reference, or the [design docs](https://github.com/Leftyshields/project-genesis/tree/main/docs/design) for the full plan.
+
+Instantiated apps ship [docs/GENESIS_STATE_V1.md](docs/GENESIS_STATE_V1.md) beside your project copy of this README.
 
 ### Working now
 
 | Topic | Behavior |
 | --- | --- |
-| **Project lifecycle** | `greenfield` until the first authorized story start moves to `initial_development`; `operational` only after `baseline record --evidence <file>` with substantive markdown evidence. |
-| **Planning position** | `saveBacklog` sets `backlog_established` on the project record. |
-| **Stories, epics, phase_id** | Work items may set `epic_id` or optional `phase_id` (a planning label). **Workflow progress** is `workflow_position` (capture through postmortem), not `phase_id`. |
-| **Dependencies** | Eligibility requires each dependency `status: completed` and `delivery_outcome: succeeded` (failed QA delivery does not unblock dependents). |
-| **Approving and starting** | `approve-start` records approval (optional `--mode interactive\|autonomous`); `start-story` enforces mode match, backlog, binding hash, and dependencies. Resume uses `start-story` on an in-progress item; `clear-halt` clears a halted run. |
-| **Governed vs legacy** | `init-project` only: legacy `genesis-run init`. After `migrate` or `start-story`: scoped artifacts, scoped QA logs and `test_results.json`, closure under the work item artifact dir. |
-| **Migrating** | `migrate --work-item-id <id>`; `migrate rollback` restores the pre-migration project snapshot and refuses when the work item changed after migration. |
+| **Project lifecycle** | A project starts as `greenfield` and moves to `initial_development` when the first story starts. It becomes `operational` only when you run `baseline record --evidence <file>`. The file needs a markdown heading and at least 40 characters. |
+| **Planning** | `backlog set` saves your backlog and marks the project's planning position as `backlog_established`. |
+| **Epics, phases, stories** | Group stories with `--epic-id` and `--phase-id`. Both are labels. A story's progress through the nine steps is tracked separately in `workflow_position`. |
+| **Dependencies** | Add dependencies with `--depends-on`. A story is eligible only after each dependency is complete and passed QA. Lower `priority` numbers come first. |
+| **Approving and starting** | An eligible story doesn't start on its own. Run `approve-start`, then `start-story` in the same mode (`interactive` by default). If the story's capture ID, dependencies, or type change, approve it again. One story runs at a time. Approvals are local records and don't verify who gave them. |
+| **Resuming** | Run `start-story` again on the active story to resume it. If it's halted, run `clear-halt` first. Use `start-one-off` to resume bug, design_investigation, or adhoc items. |
+| **Existing workflow** | The original `genesis-run` workflow keeps working, even after `init-project`. Once you migrate or start a story, each story's files live under `.ai/context/genesis/runs/<work_item_id>/`. |
+| **Governed runtime** | In governed mode the work item is authoritative. `run_config.json` under each run is a derived cache rebuilt from the work item on read and after every transition under one store lock. |
 
-Example `backlog.json`:
+Example `backlog.json` (save as `backlog.json` in your repo root):
 
 ```json
 {
@@ -145,6 +148,32 @@ Example `backlog.json`:
 }
 ```
 
+### Commands (from repo root)
+
+```bash
+node scripts/genesis-state.js init-project --project-id my_app
+node scripts/genesis-state.js work-item create --id wi_login --type story --capture-issue-id EPH-LOGIN
+node scripts/genesis-state.js work-item create --id wi_reports --type story --capture-issue-id EPH-REPORTS
+node scripts/genesis-state.js backlog set --file backlog.json
+node scripts/genesis-state.js eligible
+node scripts/genesis-state.js approve-start wi_login --mode interactive
+node scripts/genesis-state.js start-story wi_login --mode interactive
+node scripts/genesis-state.js status
+node scripts/genesis-state.js artifact-path capture
+```
+
+### Other commands
+
+```bash
+node scripts/genesis-state.js migrate --work-item-id wi_legacy
+node scripts/genesis-state.js migrate rollback
+node scripts/genesis-state.js baseline record --evidence docs/operational_baseline.md
+node scripts/genesis-state.js clear-halt wi_login
+node scripts/genesis-state.js start-one-off wi_bug --mode interactive
+```
+
+Slash commands follow the same governed vs legacy rules ([genesis_run.md](.cursor/commands/genesis_run.md)).
+
 ### Planned (not in v1)
 
 | Topic | Status |
@@ -152,24 +181,9 @@ Example `backlog.json`:
 | Authenticated multi-creator approvals | Deferred (D14) |
 | Project Definition wizard | Deferred (D18) |
 | Reconcile automation | Deferred (D10) |
-| Collective Reflect automation | Out of scope for this slice |
-
-### Commands (from repo root)
-
-```bash
-node scripts/genesis-state.js init-project --project-id my_app
-node scripts/genesis-state.js work-item create --id wi_login --type story --capture-issue-id EPH-LOGIN
-node scripts/genesis-state.js backlog set --file backlog.json
-node scripts/genesis-state.js eligible
-node scripts/genesis-state.js approve-start wi_login --mode interactive
-node scripts/genesis-state.js start-story wi_login --mode interactive
-node scripts/genesis-state.js artifact-path capture
-node scripts/genesis-state.js migrate --work-item-id wi_legacy
-node scripts/genesis-state.js baseline record --evidence docs/operational_baseline.md
-node scripts/genesis-state.js clear-halt wi_login
-```
-
-Slash commands follow the same governed vs legacy rules ([genesis_run.md](.cursor/commands/genesis_run.md)).
+| Distributed state coordination | Deferred |
+| Automated epic and story generation | Deferred |
+| Upstream Collective Reflect automation | Out of scope for this slice |
 
 ## The architecture: Genesis, Genome, and Organism
 

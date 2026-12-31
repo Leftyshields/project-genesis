@@ -48,11 +48,13 @@ Gate validation does **not** copy legacy paths into non-migrate work items. Slas
 
 `migrate rollback` deletes only paths listed in migration state that pass store confinement checks under `.genesis/project/` or `.ai/context/genesis/runs/`.
 
-## Outside review R1 to R8 (draft PR #36)
+## ChatGPT build review R1 to R8 (PR #36)
+
+These IDs are separate from State Foundation design R1 to R5 in `genesis-state-foundation.md`. They refer to ChatGPT's review areas for this implementation.
 
 | Area | Enforcement | Tests |
 | ---- | ----------- | ----- |
-| R1 Story start | Backlog membership, no completed restart, approval bound to work item revision and capture issue id, execution mode check, dependency satisfaction (failed delivery does not count) | `lib/genesis-review-regression.test.js` R1, dependency R3 |
+| R1 Story start | Backlog membership, no completed restart, approval bound to capture issue id, dependencies, and type (`approval_binding_hash`), execution mode check, dependency satisfaction (failed delivery does not count) | `lib/genesis-review-regression.test.js` R1, dependency R3 |
 | R2 Artifacts | Scoped realpath validation (no symlink escape), capture issue id match, content hashes on step record | R2 regression tests, cross-story legacy gate test |
 | R3 QA / delivery | `final_passed` required for qa gate; `genesis-run test` writes scoped `test_results.json`; failed delivery blocks dependents | R3 regression; scenario 10 uses real `genesis-run test` |
 | R4 Identity | `init-project` and `createWorkItem` refuse overwrites | R4 regression |
@@ -67,7 +69,7 @@ Concurrent updates must end at revision **44** (four processes times eight updat
 
 | Note | Choice | Tests |
 | ---- | ------ | ----- |
-| 1 Approval before story start | `approve-start` writes `approvals/*.json` with `authenticated: false`. `start-story` enforces full start transition (backlog, approval revision, capture id). Autonomous mode does not bypass this. Bug and one-off types skip backlog approval only. | `lib/genesis-state.test.js`, `lib/genesis-review-regression.test.js` |
+| 1 Approval before story start | `approve-start` writes `approvals/*.json` with `authenticated: false`. `start-story` enforces backlog, binding hash, and mode. Autonomous mode does not bypass this. One-off types (`bug`, `design_investigation`, `adhoc`) and `--direct-workflow` one-offs skip backlog approval. | `lib/genesis-state.test.js`, `lib/genesis-review-regression.test.js` |
 | 2 Next story selection | Sort by `priority` ascending, tie break `work_item_id` lexicographic. Reject missing, self, and cyclic `depends_on`. Empty eligible list returns explicit reason. | backlog tests |
 | 3 One-off work | `start-one-off` for `bug`, `design_investigation`, `adhoc` only. `--direct-workflow` on stories rejected at CLI. Familiar `genesis-run.js` steps after authorized start. | bug skip test, scoped run test, scenario 10 |
 | 4 Crash recovery | `writeJsonAtomic` (temp, fsync, rename). `persistStepCompletion` updates work item under lock first, then atomic scoped `run_config`. `recoverRunState` runs on normal `readRunConfig`, `init`, and `step-complete` when governance is engaged. Stale per-work-item `.lock` files are removed after two minutes. Dual-write faults injected via test-only hooks on `persistStepCompletion`, not production env vars. Migration tracks `created_files` for rollback via `migrate rollback`. | durable write test, persist hooks, recover test, migration retry test, stale lock test |

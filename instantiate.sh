@@ -115,7 +115,7 @@ else
       name=$(basename "$item")
       if [ "$name" = ".genesis" ]; then
         mkdir -p "$TARGET/.genesis"
-        for gitem in "$SOURCE/.genesis"/*; do
+        for gitem in "$SOURCE/.genesis"/* "$SOURCE/.genesis"/.[!.]* "$SOURCE/.genesis"/..?*; do
           [ -e "$gitem" ] || continue
           gname=$(basename "$gitem")
           [ "$gname" = "project" ] && continue
@@ -152,7 +152,7 @@ else
         .tmp-*) continue ;;
         .genesis)
           mkdir -p "$TARGET/.genesis"
-          for gitem in "$SOURCE/.genesis"/*; do
+          for gitem in "$SOURCE/.genesis"/* "$SOURCE/.genesis"/.[!.]* "$SOURCE/.genesis"/..?*; do
             [ -e "$gitem" ] || continue
             gname=$(basename "$gitem")
             [ "$gname" = "project" ] && continue

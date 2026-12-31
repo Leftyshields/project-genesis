@@ -9,9 +9,11 @@
  *   node scripts/genesis-state.js work-item create --id <id> [--type story|bug] ...
  *   node scripts/genesis-state.js backlog set --file <json>
  *   node scripts/genesis-state.js eligible
- *   node scripts/genesis-state.js approve-start <work_item_id> [--note text]
+ *   node scripts/genesis-state.js approve-start <work_item_id> [--mode interactive|autonomous] [--note text]
  *   node scripts/genesis-state.js start-story <work_item_id> [--mode interactive|autonomous]
  *   node scripts/genesis-state.js start-one-off <work_item_id> [--mode interactive|autonomous]
+ *   node scripts/genesis-state.js clear-halt <work_item_id>
+ *   node scripts/genesis-state.js artifact-path <step>
  *   node scripts/genesis-state.js baseline record --evidence <path> [--note text]
  *   node scripts/genesis-state.js migrate --work-item-id <id>
  *   node scripts/genesis-state.js migrate rollback
@@ -30,21 +32,56 @@ function usage() {
   node scripts/genesis-state.js work-item create --id <id> [--type story] [--epic-id <id>] [--depends-on a,b]
   node scripts/genesis-state.js backlog set --file <path>
   node scripts/genesis-state.js eligible
-  node scripts/genesis-state.js approve-start <work_item_id>
+  node scripts/genesis-state.js approve-start <work_item_id> [--mode interactive|autonomous] [--note text]
   node scripts/genesis-state.js start-story <work_item_id> [--mode interactive|autonomous]
-  node scripts/genesis-state.js start-one-off <work_item_id>
+  node scripts/genesis-state.js start-one-off <work_item_id> [--mode interactive|autonomous]
+  node scripts/genesis-state.js clear-halt <work_item_id>
+  node scripts/genesis-state.js artifact-path <step>
   node scripts/genesis-state.js baseline record --evidence <path> [--note text]
   node scripts/genesis-state.js migrate --work-item-id <id>
   node scripts/genesis-state.js migrate rollback
 
 Run init-project before migrate when adopting the project store on an existing repo.
-Legacy .ai/context/run_config.json remains readable until migrate completes.`);
+Run init-project before migrate. The legacy workflow keeps working until you migrate or start a story.`);
 }
 
 function parseFlag(argv, name) {
   const idx = argv.indexOf(name);
   if (idx === -1 || !argv[idx + 1]) return null;
   return argv[idx + 1];
+}
+
+const KNOWN_FLAGS = new Set([
+  '--project-id',
+  '--id',
+  '--type',
+  '--epic-id',
+  '--phase-id',
+  '--capture-issue-id',
+  '--depends-on',
+  '--direct-workflow',
+  '--file',
+  '--mode',
+  '--note',
+  '--evidence',
+  '--work-item-id',
+  '--help',
+]);
+
+function assertNoUnknownFlags(argv) {
+  for (let i = 0; i < argv.length; i += 1) {
+    const token = argv[i];
+    if (!token.startsWith('--')) continue;
+    if (KNOWN_FLAGS.has(token)) {
+      if (['--direct-workflow', '--help'].includes(token)) continue;
+      if (!argv[i + 1] || argv[i + 1].startsWith('--')) {
+        throw new Error(`Missing value for ${token}`);
+      }
+      i += 1;
+      continue;
+    }
+    throw new Error(`Unknown argument: ${token}`);
+  }
 }
 
 if (require.main === module) {
@@ -57,6 +94,7 @@ if (require.main === module) {
       usage();
       process.exit(cmd ? 0 : 1);
     }
+    assertNoUnknownFlags(argv.slice(1));
 
     if (cmd === 'init-project') {
       const projectId = parseFlag(argv, '--project-id');
@@ -144,11 +182,21 @@ if (require.main === module) {
     } else if (cmd === 'artifact-path') {
       const stepName = argv[1];
       if (!stepName) throw new Error('artifact-path requires step name');
-      const rel = genesis.artifactWritePath(repoRoot, stepName);
-      if (!rel) throw new Error(`No standard artifact for step: ${stepName}`);
-      const full = path.join(repoRoot, rel);
-      fs.mkdirSync(path.dirname(full), { recursive: true });
-      console.log(rel);
+      if (stepName === 'postmortem') {
+        const workItemId = genesis.activeWorkItemId(repoRoot);
+        if (!workItemId) throw new Error('Active work item required for postmortem paths');
+        const wi = genesis.readWorkItem(repoRoot, workItemId);
+        const issue = wi?.capture_issue_id || 'ISSUE_ID';
+        const post = `${genesis.scopedArtifactDirRel(workItemId)}/postmortem.md`;
+        const closure = `${genesis.scopedArtifactDirRel(workItemId)}/closure_${issue}.md`;
+        console.log(JSON.stringify({ postmortem: post, closure }, null, 2));
+      } else {
+        const rel = genesis.artifactWritePath(repoRoot, stepName);
+        if (!rel) throw new Error(`No standard artifact for step: ${stepName}`);
+        const full = path.join(repoRoot, rel);
+        fs.mkdirSync(path.dirname(full), { recursive: true });
+        console.log(rel);
+      }
     } else {
       throw new Error(`Unknown command: ${cmd}`);
     }
