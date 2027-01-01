@@ -20,7 +20,7 @@ Reviewable architecture for how Genesis knows where a **project** and its **work
 
 | Term | Meaning |
 | ---- | ------- |
-| Project Definition | Product planning workflow from ideation through approved backlog (accepted Dec 30, 2026; D18 mechanics OPEN). |
+| Project Definition | Product planning workflow from ideation through approved backlog (D18 ratified by Brian on Dec 31, 2026 and shipped in PR #38). |
 | Story Development | Canonical nine-step engineering loop per story (existing `workflow.md`). |
 | Workflow checkpoint | Routine gate between the nine engineering steps (artifact and order checks). |
 | Governance gate | Human or Reconcile approval required before progression (D1 Working direction; D10 contract OPEN). |
@@ -72,7 +72,7 @@ Independent **project lifecycle** and **work item activity**; distinct identifie
 
 ### Open questions
 
-Linked in [multiplayer-open-decisions.md](multiplayer-open-decisions.md): D18 mechanics and schemas; D7 exact layout; D10 artifact and approval contract. Accepted and referenced here: D6, D7, D10 (placement), D11, D12; D4 ratified.
+Linked in [multiplayer-open-decisions.md](multiplayer-open-decisions.md): D7 exact layout; D10 artifact and approval contract. D3 (narrow `--confirm human` exception) and D18 Project Definition ratified by Brian on Dec 31, 2026 and shipped in PR #38. Accepted and referenced here: D6, D7, D10 (placement), D11, D12; D4 ratified.
 
 ---
 
@@ -171,7 +171,7 @@ Additional principle: **Genesis should never report completion it cannot substan
 
 ---
 
-## A. Product planning model (direction from A14 and D7; D18 mechanics OPEN)
+## A. Product planning model (direction from A14 and D7; D18 shipped in PR #38)
 
 ChatGPT's planning feedback, Dec 30, 2026 (required change A). The specification adds product structure beyond projects, work items and runs:
 
