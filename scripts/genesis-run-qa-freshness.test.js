@@ -12,6 +12,8 @@ const {
   run,
   mkdtemp,
   engageStoryAtQa,
+  seedLegacyBeforeQaWithUnhashedPass,
+  seedLegacyPastQaWithUnhashedPass,
   installPassingTestPackage,
   prepLocked,
   finalizePass,
@@ -21,6 +23,7 @@ const {
   identicalReapprove,
   runGovernedTestPass,
 } = require('./qa-governed-test-harness.js');
+const { saveApprovedBacklog } = require('../tests/fixtures/approved-backlog.js');
 
 const runCli = path.join(__dirname, 'genesis-run.js');
 
@@ -380,7 +383,7 @@ test('QA-MSG-2: legacy pass without hashes blocked after scope change before QA 
           gateArtifacts: [genesis.artifactWritePath(root, 'qa')],
           skipGateCheck: false,
         }),
-      /latest scope or requirements change/
+      new RegExp(genesis.QA_LEGACY_UNTRACKED_MSG.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
     );
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
@@ -399,7 +402,6 @@ test('QA-MSG-2b: legacy pass without hashes with unchanged scope cites pre-track
       `${JSON.stringify({ final_passed: true, command: 'npm test' }, null, 2)}\n`,
       'utf-8'
     );
-    prepLocked(root);
     assert.throws(
       () =>
         genesis.completeGovernedStep(root, {
@@ -443,6 +445,121 @@ test('QA-MSG-3: stale finalize reads on-disk reservation when prep omits reserve
     assert.ok(fs.existsSync(evidencePath));
     const evidence = JSON.parse(fs.readFileSync(evidencePath, 'utf-8'));
     assert.ok(typeof evidence.approval_binding_hash_at_qa === 'string');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('QA-LEG-1: Buddy repro migrated unhashed pass refused after requirement add at step-complete qa', () => {
+  const root = mkdtemp();
+  try {
+    seedLegacyBeforeQaWithUnhashedPass(root);
+    genesis.initProjectStore(root, { project_id: 'proj_buddy' });
+    genesis.migrateLegacyRunConfig(root, { work_item_id: 'wi_buddy' });
+    saveApprovedBacklog(root, { stories: [{ work_item_id: 'wi_buddy', priority: 1 }] });
+    projectMode.recordBacklogApproval(root, { confirm: 'human' });
+    genesis.recordStoryStartApproval(root, 'wi_buddy', { confirm: 'human', mode: 'interactive' });
+    genesis.setActiveWorkItem(root, 'wi_buddy');
+    projectMode.addRequirementAfterLaunch(root, { text: 'Buddy requirement add after legacy QA pass.' });
+    projectMode.recordBacklogApproval(root, { confirm: 'human' });
+    genesis.recordStoryStartApproval(root, 'wi_buddy', { confirm: 'human', mode: 'interactive' });
+    const cli = runCliStepCompleteQa(root);
+    assert.notStrictEqual(cli.status, 0);
+    const out = cli.stderr + cli.stdout;
+    assert.match(
+      out,
+      new RegExp(genesis.QA_LEGACY_UNTRACKED_MSG.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    );
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('QA-LEG-3: legacy pass past QA step blocks postmortem until fresh hashed run', () => {
+  const root = mkdtemp();
+  try {
+    const wiId = 'wi_past';
+    seedLegacyPastQaWithUnhashedPass(root);
+    genesis.initProjectStore(root, { project_id: 'proj_past' });
+    genesis.migrateLegacyRunConfig(root, { work_item_id: wiId });
+    saveApprovedBacklog(root, { stories: [{ work_item_id: wiId, priority: 1 }] });
+    projectMode.recordBacklogApproval(root, { confirm: 'human' });
+    genesis.recordStoryStartApproval(root, wiId, { confirm: 'human', mode: 'interactive' });
+    genesis.setActiveWorkItem(root, wiId);
+    installPassingTestPackage(root);
+    const postRel = genesis.scopedArtifactRel(wiId, '.ai/context/postmortem.md');
+    const closureRel = genesis.scopedArtifactRel(wiId, `.ai/context/closure_EPH-PAST.md`);
+    for (const rel of [postRel, closureRel]) {
+      const full = path.join(root, rel);
+      fs.mkdirSync(path.dirname(full), { recursive: true });
+      fs.writeFileSync(full, '# Notes\n\nEnough content for gate.\n', 'utf-8');
+    }
+    assert.throws(
+      () =>
+        genesis.completeGovernedStep(root, {
+          stepName: 'postmortem',
+          gateArtifacts: [postRel, closureRel],
+          skipGateCheck: false,
+        }),
+      new RegExp(genesis.QA_LEGACY_UNTRACKED_MSG.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    );
+    runGovernedTestPass(root);
+    genesis.completeGovernedStep(root, {
+      stepName: 'postmortem',
+      gateArtifacts: [postRel, closureRel],
+      skipGateCheck: false,
+    });
+    assert.strictEqual(genesis.readWorkItem(root, wiId).status, 'completed');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('QA-LEG-4: completed delivered story keeps unhashed legacy pass', () => {
+  const root = mkdtemp();
+  try {
+    engageStoryAtQa(root, 'wi_delivered');
+    const qaRel = genesis.scopedArtifactRel('wi_delivered', '.ai/context/test_results.json');
+    const qaFull = path.join(root, qaRel);
+    fs.mkdirSync(path.dirname(qaFull), { recursive: true });
+    fs.writeFileSync(
+      qaFull,
+      `${JSON.stringify({ final_passed: true, command: 'npm test' }, null, 2)}\n`,
+      'utf-8'
+    );
+    genesis.updateWorkItem(root, 'wi_delivered', (d) => ({
+      ...d,
+      status: 'completed',
+      workflow_position: 'none',
+      delivery_outcome: 'succeeded',
+      steps_completed: [
+        ...(d.steps_completed || []),
+        {
+          name: 'qa',
+          completed_at: '2020-01-01T00:00:00.000Z',
+          artifacts: [qaRel],
+          artifact_content_hashes: {},
+          recoverability: 'local',
+        },
+        {
+          name: 'postmortem',
+          completed_at: '2020-01-01T00:00:00.000Z',
+          artifacts: [],
+          artifact_content_hashes: {},
+          recoverability: 'local',
+        },
+      ],
+      revision: d.revision + 1,
+    }));
+    changeRequirements(root, 'delivered');
+    const outcome = genesis.resolveDeliveryOutcome(
+      genesis.readWorkItem(root, 'wi_delivered'),
+      root,
+      'wi_delivered'
+    );
+    assert.strictEqual(outcome, 'succeeded');
+    const effective = genesis.readEffectiveQaResults(root, 'wi_delivered');
+    assert.ok(effective && effective.final_passed && !effective.qa_incomplete);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

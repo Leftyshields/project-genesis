@@ -36,6 +36,71 @@ function seedLegacy(root) {
   );
 }
 
+function seedLegacyBeforeQaWithUnhashedPass(root, issueId = 'EPH-BUDDY') {
+  fs.mkdirSync(path.join(root, '.ai', 'context'), { recursive: true });
+  const stepsBeforeQa = STEPS_BEFORE_QA.map((name) => ({
+    name,
+    completed_at: '2020-01-01T00:00:00.000Z',
+    artifacts: [],
+  }));
+  fs.writeFileSync(
+    path.join(root, '.ai', 'context', 'run_config.json'),
+    JSON.stringify({
+      run_id: 'run-legacy',
+      issue_id: issueId,
+      mode: 'interactive',
+      steps: stepsBeforeQa,
+    }),
+    'utf-8'
+  );
+  fs.writeFileSync(
+    path.join(root, '.ai', 'context', 'last_capture.md'),
+    `# Issue ID\n${issueId}\n`,
+    'utf-8'
+  );
+  fs.writeFileSync(
+    path.join(root, '.ai', 'context', 'test_results.json'),
+    `${JSON.stringify({ final_passed: true, command: 'npm test' }, null, 2)}\n`,
+    'utf-8'
+  );
+}
+
+function seedLegacyPastQaWithUnhashedPass(root, issueId = 'EPH-PAST') {
+  fs.mkdirSync(path.join(root, '.ai', 'context'), { recursive: true });
+  const steps = [
+    ...STEPS_BEFORE_QA.map((name) => ({
+      name,
+      completed_at: '2020-01-01T00:00:00.000Z',
+      artifacts: [],
+    })),
+    {
+      name: 'qa',
+      completed_at: '2020-01-01T00:00:00.000Z',
+      artifacts: ['.ai/context/test_results.json'],
+    },
+  ];
+  fs.writeFileSync(
+    path.join(root, '.ai', 'context', 'run_config.json'),
+    JSON.stringify({
+      run_id: 'run-past',
+      issue_id: issueId,
+      mode: 'interactive',
+      steps,
+    }),
+    'utf-8'
+  );
+  fs.writeFileSync(
+    path.join(root, '.ai', 'context', 'last_capture.md'),
+    `# Issue ID\n${issueId}\n`,
+    'utf-8'
+  );
+  fs.writeFileSync(
+    path.join(root, '.ai', 'context', 'test_results.json'),
+    `${JSON.stringify({ final_passed: true, command: 'npm test' }, null, 2)}\n`,
+    'utf-8'
+  );
+}
+
 function resetActiveForQaRuns(root, wiId, runId) {
   const steps_completed = STEPS_BEFORE_QA.map((name) => ({
     name,
@@ -134,6 +199,8 @@ module.exports = {
   run,
   STEPS_BEFORE_QA,
   mkdtemp,
+  seedLegacyBeforeQaWithUnhashedPass,
+  seedLegacyPastQaWithUnhashedPass,
   engageStoryAtQa,
   installPassingTestPackage,
   prepLocked,

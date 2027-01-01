@@ -1042,9 +1042,8 @@ test('R12: legacy authoritative QA without generation still passes when item nev
       revision: d.revision + 1,
     }));
     const effective = genesis.readEffectiveQaResults(root, 'wi_leg');
-    assert.strictEqual(effective.qa_incomplete, undefined);
-    assert.strictEqual(effective.final_passed, true);
-    assert.notStrictEqual(effective.qa_incomplete, true);
+    assert.strictEqual(effective.qa_incomplete, true);
+    assert.strictEqual(effective.final_passed, false);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -1181,7 +1180,7 @@ test('R13: legacy pass not re-adopted after governed fail, rollback, and remigra
     }
     assert.throws(
       () => genesis.validateGovernedStepGateContent(root, 'postmortem', [postRel, closureRel]),
-      /incomplete|scope or requirements change|not complete for the current scope/i
+      /incomplete|scope or requirements change|not complete for the current scope|Genesis tracked scope and requirements/i
     );
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
@@ -1203,14 +1202,14 @@ test('R13: legacy pass not re-adopted when governed run pending then rollback re
   }
 });
 
-test('R13: legacy pass without governed history is still adopted on migrate', () => {
+test('R13: legacy pass without governed history is incomplete until fresh hashed run', () => {
   const root = mkdtemp();
   try {
     writeLegacyUngovernedQaPass(root);
     remigrateWorkItem(root, 'wi_clean');
     const effective = genesis.readEffectiveQaResults(root, 'wi_clean');
-    assert.strictEqual(effective.final_passed, true);
-    assert.notStrictEqual(effective.qa_incomplete, true);
+    assert.strictEqual(effective.qa_incomplete, true);
+    assert.strictEqual(effective.final_passed, false);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

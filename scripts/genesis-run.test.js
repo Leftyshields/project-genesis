@@ -357,12 +357,23 @@ test('R5: custom artifacts cannot skip required gate files', () => {
 });
 
 function writeGovernedGateStubs(root, stepName) {
+  const genesis = require('../lib/genesis-test-only-api.js');
   const arts = effectiveStepArtifacts(root, stepName);
   for (const rel of arts) {
     const full = path.join(root, rel);
     fs.mkdirSync(path.dirname(full), { recursive: true });
     if (rel.endsWith('test_results.json')) {
-      fs.writeFileSync(full, JSON.stringify({ final_passed: true }), 'utf-8');
+      const wiId = genesis.activeWorkItemId(root);
+      const wi = genesis.readWorkItem(root, wiId);
+      fs.writeFileSync(
+        full,
+        JSON.stringify({
+          final_passed: true,
+          approval_binding_hash_at_qa: genesis.hashStoryStartApprovalBinding(root, wi),
+          requirements_scope_hash_at_qa: null,
+        }),
+        'utf-8'
+      );
     } else if (rel.includes('last_capture')) {
       fs.writeFileSync(full, `# Issue ID\nEPH-TEST-001\n\nSubstantive capture body for gate.\n`, 'utf-8');
     } else {
