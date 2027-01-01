@@ -17,7 +17,7 @@ Today, Project Genesis supports a **single creator working locally in one checko
 * You approve a versioned backlog and approve each story before it starts.
 * One story runs at a time. You can pause, resume, switch modes at safe checkpoints, and add requirements after launch.
 * The original workflow for a single issue still works without setting up a whole project.
-* Local state is protected by a lock that stops changes whenever another command holds it.
+* Local state is protected by a lock that prevents overlapping writes to governed project state.
 
 The conversational guided wizard is not included yet. Project Definition works through the commands below, and you can ask your Cursor agent to help you use them. Collaboration between several creators is [planned](#planned).
 
@@ -163,7 +163,7 @@ Apply it to create the stories and save the backlog:
 node scripts/genesis-state.js planning apply --file planning-spec.json
 ```
 
-Epics and phases are saved under `.genesis/project/planning/`. Later calls to `planning apply` merge changes into the backlog by default. Add `--replace` only when you want to remove backlog rows that are missing from the new file. Genesis keeps started and completed stories even with `--replace`. Completed stories cannot be changed; add a new story instead. Genesis checks a planning change before writing it, and rejects an invalid change without saving it.
+Epics and phases are saved under `.genesis/project/planning/`. Later calls to `planning apply` merge changes into the backlog by default. Add `--replace` only when you want to remove backlog rows that are missing from the new file. Genesis keeps started and completed stories even with `--replace`. Completed stories cannot be changed; add a new story instead. Genesis checks a planning change before writing it. Some rejected changes can still save part of the change, such as a new epic or work item, and a fix is in progress in [PR #40](https://github.com/Leftyshields/project-genesis/pull/40). After a rejected change, run `status` and check what was saved.
 
 ### Create stories individually
 
@@ -215,7 +215,7 @@ A story is eligible when its backlog is approved and every story it depends on i
 
 1. `eligible` lists the stories you can start.
 2. `approve-start <work_item_id> --confirm human` records your approval to start a story.
-3. `start-story <work_item_id>` starts it using that recorded approval. `start-story` does not take `--confirm`.
+3. `start-story <work_item_id>` starts it using that recorded approval. `start-story` ignores `--confirm`, because the approval comes from `approve-start`.
 
 Only one story runs at a time. Take it through the same nine steps, using the Cursor commands in [How Genesis works](#how-genesis-works). When it is complete, run `eligible` again and approve the next story.
 
@@ -281,7 +281,7 @@ To add a requirement after launch, or at any point later in the project, keep th
 node scripts/genesis-state.js requirement add --text "Add a monthly sales summary."
 ```
 
-This appends the requirement to `.genesis/project/definition/requirements.md`. To add new stories at the same time, save a file such as `new-stories.json` with a `stories` list in the same planning format used above, then pass it with `--file`:
+This appends the requirement to `.genesis/project/definition/requirements.md`. To add new stories at the same time, save a file such as `new-stories.json` with a `stories` list in the same planning format used above, then pass it with `--file`. If the file lists an existing unfinished story, include its full acceptance criteria, because a story listed without them has its criteria cleared:
 
 ```bash
 node scripts/genesis-state.js requirement add --text "Add a sales chart." --file new-stories.json
@@ -294,7 +294,7 @@ node scripts/genesis-state.js backlog approve --confirm human
 node scripts/genesis-state.js eligible
 ```
 
-**Known limitation:** `step-complete` does not yet check approvals again, so a story that is already running can continue to advance after a requirement changes. A fix is in progress in [PR #40](https://github.com/Leftyshields/project-genesis/pull/40). Until then, reapprove the backlog and check the active story yourself before letting it continue.
+**Known limitation:** `step-complete` does not yet check approvals again, so a story that is already running can continue to advance after a requirement changes, and a story migrated from an older version can advance through `step-complete` before it is approved. A fix is in progress in [PR #40](https://github.com/Leftyshields/project-genesis/pull/40). Until then, reapprove the backlog and check the active story yourself before letting it continue.
 
 ## How Genesis works
 
@@ -333,7 +333,7 @@ For more detail, see the [full workflow reference](.cursor/commands/workflow.md)
 
 ## Upgrading and migrating
 
-**After an upgrade, a story that was already in progress needs one `approve-start --confirm human` before it resumes.** This includes a legacy run that is still on its first step or halted partway through. Approve the backlog first:
+**After an upgrade, a story that was already in progress needs one `approve-start --confirm human` before it resumes.** This includes a legacy run that is still on its first step or halted partway through. If migration created no backlog, create one with `backlog set` first. Then approve the backlog:
 
 ```bash
 node scripts/genesis-state.js backlog approve --confirm human
@@ -341,7 +341,7 @@ node scripts/genesis-state.js approve-start wi_login --confirm human
 node scripts/genesis-state.js start-story wi_login
 ```
 
-A backlog saved by an earlier version has no approval record, so none of its stories are eligible until you approve it once.
+A backlog saved by an earlier version has no approval record, so none of its stories are eligible until you approve it once. Newer versions also check input more strictly, so a file an older version accepted may now be rejected.
 
 ### The original workflow
 
@@ -360,7 +360,7 @@ Run `init-project` only if the project has not been initialized yet. To undo a m
 node scripts/genesis-state.js migrate rollback
 ```
 
-If the work item changed after migration, rollback is refused unless you add `--force`. A legacy run that already reached postmortem stays as it is and cannot be resumed for new work.
+If the work item changed after migration, rollback is refused unless you add `--force`. With `--force`, rollback can remove files that migration created. A legacy run that already reached postmortem stays as it is and cannot be resumed for new work.
 
 `status` can also repair derived state when governance is engaged. It rebuilds the scoped `run_config.json` from the work item and fills in missing `decisions.tsv` rows. If another command holds the store lock, `status` only reads and changes nothing. It exits with code 1 if it finds state it cannot repair.
 
@@ -483,7 +483,7 @@ sh scripts/verify-genesis.sh
 
 Genesis fails closed when its store lock is busy. If `.genesis/project/.store.lock` already exists, Genesis refuses any command that changes state. It never takes over or deletes an existing lock automatically, even if the lock looks old or its process appears to have stopped.
 
-Read only inspection such as `status`, `eligible`, and `artifact-path` still works while the lock is busy. Wait for the running command to finish and retry. If the lock was left behind, recover it manually by following [Store lock recovery](docs/GENESIS_STATE_V1.md#store-lock-recovery). That procedure requires stopping every Genesis process on every host that uses the repository before you delete the lock.
+Read only inspection such as `status`, `eligible`, and `artifact-path` still works while the lock is busy. Wait for the running command to finish and retry. If the lock was left behind, recover it manually by following [Store lock recovery](docs/GENESIS_STATE_V1.md#store-lock-recovery). That procedure requires stopping every Genesis process on every host that uses the repository before you delete the lock. After recovering, run `status` and review the command that was interrupted.
 
 ## Documentation
 
