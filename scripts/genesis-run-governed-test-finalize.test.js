@@ -7,8 +7,9 @@ const assert = require('assert');
 const test = require('node:test');
 const { fork, spawn } = require('child_process');
 
-const genesis = require('../lib/genesis-state.js');
+const genesis = require('../lib/genesis-test-only-api.js');
 const run = require('./genesis-run.js');
+const { saveApprovedBacklog } = require('../tests/fixtures/approved-backlog.js');
 const genesisLibPath = path.join(__dirname, '..', 'lib', 'genesis-state.js');
 const sleepChild = path.join(__dirname, 'genesis-run-test-sleep-child.js');
 
@@ -69,6 +70,8 @@ function engage(root, wiId) {
   seedLegacy(root);
   genesis.initProjectStore(root, { project_id: 'proj_fin' });
   genesis.migrateLegacyRunConfig(root, { work_item_id: wiId });
+  saveApprovedBacklog(root, { stories: [{ work_item_id: wiId, priority: 1 }] });
+  genesis.recordStoryStartApproval(root, wiId, { confirm: 'human', mode: 'interactive' });
   resetActiveForQaRuns(root, wiId);
 }
 

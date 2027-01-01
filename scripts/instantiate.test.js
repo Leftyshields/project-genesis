@@ -90,6 +90,11 @@ exec "${realCp}" "$@"
   return { binDir, pathEnv, proofFile };
 }
 
+function envForVerify() {
+  const standard = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin';
+  return { ...process.env, PATH: `${standard}:${process.env.PATH || ''}` };
+}
+
 function runInstantiate(sourceDir, targetDir, extraArgs, options = {}) {
   const env = { ...process.env, ...(options.env || {}) };
   let cpFallbackMeta;
@@ -494,6 +499,63 @@ test('instantiate.sh cp fallback succeeds when last loop entry is skipped', () =
   } finally {
     fs.rmSync(docsDesignSource, { recursive: true, force: true });
     fs.rmSync(tmpDotSource, { recursive: true, force: true });
+  }
+});
+
+function assertFreshInstallPlanningMutations(targetDir, label) {
+  assert.ok(
+    fs.existsSync(path.join(targetDir, 'lib', 'genesis-test-only-api.js')),
+    `${label}: test API copied for npm test`
+  );
+  const scriptPath = path.join(targetDir, '.planning-mutations-check.js');
+  fs.writeFileSync(
+    scriptPath,
+    `'use strict';
+const pm = require('./lib/genesis-project-mode.js');
+const g = require('./lib/genesis-state.js');
+const root = process.cwd();
+g.initProjectStore(root, { project_id: 'inst_plan' });
+g.createWorkItem(root, { work_item_id: 'wi_inst', work_item_type: 'story' });
+pm.setDefinitionArtifact(root, { artifact: 'requirements', text: '# Requirements\\n\\nInstalled base.\\n' });
+pm.addRequirementAfterLaunch(root, { text: 'Installed follow-up requirement' });
+console.log('planning-mutations-ok');
+`,
+    'utf-8'
+  );
+  const out = execSync(`node "${scriptPath}"`, {
+    cwd: targetDir,
+    encoding: 'utf-8',
+    stdio: 'pipe',
+  });
+  assert.match(out, /planning-mutations-ok/);
+}
+
+test('instantiate.sh rsync verified install runs npm test', () => {
+  const targetDir = mkdtemp('pg-instantiate-verify-rsync-');
+  try {
+    runInstantiate(repoRoot, targetDir, '');
+    assertFreshInstallPlanningMutations(targetDir, 'rsync');
+  } finally {
+    fs.rmSync(targetDir, { recursive: true, force: true });
+  }
+});
+
+test('instantiate.sh cp fallback verified install runs npm test', () => {
+  const targetDir = mkdtemp('pg-instantiate-verify-cp-');
+  let binDir;
+  try {
+    const cpMeta = runInstantiate(repoRoot, targetDir, '--no-verify', { cpFallback: true });
+    binDir = cpMeta.binDir;
+    execSync('sh scripts/verify-genesis.sh', {
+      cwd: targetDir,
+      encoding: 'utf-8',
+      stdio: 'pipe',
+      env: envForVerify(),
+    });
+    assertFreshInstallPlanningMutations(targetDir, 'cp');
+  } finally {
+    fs.rmSync(targetDir, { recursive: true, force: true });
+    if (binDir) fs.rmSync(binDir, { recursive: true, force: true });
   }
 });
 

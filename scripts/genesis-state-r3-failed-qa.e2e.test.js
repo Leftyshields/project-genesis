@@ -8,7 +8,7 @@ const test = require('node:test');
 const { execSync } = require('child_process');
 
 const repoRoot = path.join(__dirname, '..');
-const genesis = require('../lib/genesis-state.js');
+const genesis = require('../lib/genesis-test-only-api.js');
 const { STEP_ORDER } = require('./genesis-run.js');
 const stateCli = path.join(repoRoot, 'scripts', 'genesis-state.js');
 const runCli = path.join(repoRoot, 'scripts', 'genesis-run.js');

@@ -372,7 +372,7 @@ function writeGovernedGateStubs(root, stepName) {
 }
 
 function setupGovernedLegacyRun(root) {
-  const genesis = require('../lib/genesis-state.js');
+  const genesis = require('../lib/genesis-test-only-api.js');
   genesis.initProjectStore(root, { project_id: 'proj_r5g' });
   genesis.createWorkItem(root, { work_item_id: 'wi_r5g', work_item_type: 'bug' });
   genesis.setActiveWorkItem(root, 'wi_r5g');
@@ -387,7 +387,7 @@ function setupGovernedLegacyRun(root) {
 
 test('R5 governed: step-complete after postmortem is rejected', () => {
   const root = mkdtemp();
-  const genesis = require('../lib/genesis-state.js');
+  const genesis = require('../lib/genesis-test-only-api.js');
   try {
     setupGovernedLegacyRun(root);
     initRun(root, {
@@ -415,7 +415,7 @@ test('R5 governed: step-complete after postmortem is rejected', () => {
 });
 
 function writeGovernedCapture(root, issueId) {
-  const genesis = require('../lib/genesis-state.js');
+  const genesis = require('../lib/genesis-test-only-api.js');
   const rel = genesis.scopedArtifactRel('wi_r5g', '.ai/context/last_capture.md');
   const full = path.join(root, rel);
   fs.mkdirSync(path.dirname(full), { recursive: true });
