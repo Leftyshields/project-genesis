@@ -4,7 +4,7 @@ Reviewable architecture for how Genesis knows where a **project** and its **work
 
 **Parent Capture:** Refs [#31](https://github.com/Leftyshields/project-genesis/issues/31) (issue is not edited or closed by this doc).
 
-**Related:** `docs/design/multiplayer-intake.md` (A14), `docs/design/multiplayer-open-decisions.md` (D4 ratified; D6, D7, D10, D11, D12 accepted Dec 30, 2026; D18 Project Definition stage accepted; D18 mechanics open).
+**Related:** `docs/design/multiplayer-intake.md` (A14), `docs/design/multiplayer-open-decisions.md` (D4 ratified; D3 narrow confirm exception and D18 Project Definition ratified by Brian on Dec 31, 2026 and shipped in PR #38; D6, D7, D10, D11, D12 accepted Dec 30, 2026).
 
 **Constraint (ratified):** [D4](multiplayer-open-decisions.md#d4-architecture-for-one-or-more-creators) requires one internal architecture for one or more creators, with collaboration optional in the experience, familiar single-creator workflows, and a safe upgrade path.
 

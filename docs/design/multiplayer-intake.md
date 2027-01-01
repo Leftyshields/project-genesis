@@ -62,7 +62,7 @@ Brian's questions are listed here with the category each now carries:
 | 15 | Whether day 0 and day 2 context would become context files in the repo. | Agreed requirement via A3 (shared repo context) | Already recorded in A3 |
 | 16 | Whether single contributor mode must fit the new system and whether an existing project could upgrade to multi contributor. | Agreed requirement: existing projects can be upgraded to collaboration (R4); architecture ratified in D4 (Brian, Dec 30, 2026) | ChatGPT's review, accepted by Brian on Dec 30, 2026 |
 | 18 | Concern that "how involved" is an important decision users may not understand, including whether they can switch modes. | Agreed requirement: creators must understand mode implications and whether modes can switch (R3); switching mechanics stay Open decision (D8) | ChatGPT's review, accepted by Brian on Dec 30, 2026 |
-| 19 | What instantiation language would put the agent into genesis mode. | Open decision (D3) | Unchanged |
+| 19 | What instantiation language would put the agent into genesis mode. | D3 ratified by Brian on Dec 31, 2026 (narrow `--confirm human` exception for backlog and start approvals); shipped in PR #38 | Unchanged |
 | 20 | Whether the agent should know process position and offer options (stated as questions). | Agreed requirement: state awareness across greenfield, mid process resume and Day 2 (R2) | ChatGPT's review, accepted by Brian on Dec 30, 2026 |
 | 27 | Whether Genesis would require a runtime for all of this. | Agreed requirement via A11: consistency with the original runtime vision (R6); runtime enforcement boundary accepted (D12) | ChatGPT's review, accepted by Brian on Dec 30, 2026 |
 | 29 | Whether the design work could stay in the current tool or should hand off to another agent. | Ratified (D9): the coding agent implements, an independent agent reviews, and Brian authorizes material decisions. | ChatGPT's review, accepted by Brian on Dec 30, 2026 |
@@ -117,7 +117,7 @@ Issue #31 is a useful parent Capture, but it states many ChatGPT proposals as re
 | Issue #31 wording | Status from Brian's turns |
 |-------------------|---------------------------|
 | "One creator is the simplest case of N creators; do not fork the framework" under "Non-negotiable architectural intent" | Turn 16 did not ratify this wording. **Ratified in D4** (Brian, Dec 30, 2026): one internal architecture for one or more creators with optional collaboration. ChatGPT's review had recommended that as a Working direction pending ratification. |
-| "One discoverable invocation: "Enter Genesis Mode."" | **Proposed, not decided by Brian** (turn 19). Open decision D3. |
+| "One discoverable invocation: "Enter Genesis Mode."" | **Ratified by Brian on Dec 31, 2026 (D3; narrow `--confirm human` exception); shipped in PR #38** |
 | "Capture readiness gate ... Support unanimous, quorum, delegated and advisory participation" | **Proposed, not decided by Brian** (turn 12). D1 is a Working direction with decision type mapping still OPEN per ChatGPT's review, accepted by Brian on Dec 30, 2026; D5 is OPEN. |
 | "Native agents ... deterministic runtime contracts govern identity, state, authorization, coordination and learning" | Native agents: agreed (A5). Agent versus Genesis boundary: **accepted (D6)**. The five contracts and collective learning scope: **Proposed, not decided by Brian** (turn 28). |
 | "No mandatory central always-on server" | Consistent with ChatGPT's turn 27 answer, but Brian only asked whether a runtime was needed. Treat as **Proposed, not decided by Brian**. |
@@ -211,7 +211,7 @@ Reuse means the existing file already does the job today. Extend means a later s
 | Runtime contracts (identity, state, governance, coordination, learning) | **Proposed, not decided by Brian** (turn 28). |
 | Governance, roles, readiness gate | D1 carries a Working direction; decision type mapping and D5 are OPEN. |
 | Reconcile and Join workflows | Reconcile placement accepted (D10); the artifact and approval contract stays open; Join still **Proposed, not decided by Brian**. Depends on D1 (Working direction, mapping OPEN) and D4 (ratified Dec 30, 2026). |
-| Invocation, guided wizard, onboarding | D3 OPEN; D6 accepted. Requirements A4, A5, A6 recorded for later. |
+| Invocation, guided wizard, onboarding | D3 ratified by Brian on Dec 31, 2026 and shipped in PR #38 (narrow `--confirm human` exception); D18 Project Definition shipped in the same PR; guided wizard still deferred. D6 accepted. Requirements A4, A5, A6 recorded for later. |
 | Concurrent development (claims, leases, collisions) | **Proposed, not decided by Brian** (turn 26). |
 | Collective learning and upstream PRs | D2 OPEN. Requirements A7 to A9 recorded. |
 | Migration and framework upgrades | R4 makes upgrade a requirement; design depends on D4 (ratified Dec 30, 2026), D7 (accepted; layout OPEN) and D15 (ratified; full upgrade mechanism deferred). |
