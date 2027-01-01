@@ -294,7 +294,7 @@ node scripts/genesis-state.js backlog approve --confirm human
 node scripts/genesis-state.js eligible
 ```
 
-**Known limitation:** `step-complete` does not yet check approvals again, so a story that is already running can continue to advance after a requirement changes. A separate fix is in progress. Until then, reapprove the backlog and check the active story yourself before letting it continue.
+**Known limitation:** `step-complete` does not yet check approvals again, so a story that is already running can continue to advance after a requirement changes. A fix is in progress in [PR #40](https://github.com/Leftyshields/project-genesis/pull/40). Until then, reapprove the backlog and check the active story yourself before letting it continue.
 
 ## How Genesis works
 
@@ -434,7 +434,7 @@ node scripts/run-path.js .genome/mission.md
 node scripts/build.js
 ```
 
-The runtime loads `.genome/`, applies guardrails, and decomposes the work into a hierarchy: **organ → tissue → cell → molecule**. Only the leaf molecules execute code. Each invocation follows one path rather than executing the entire hierarchy at once.
+The runtime loads `.genome/`, applies guardrails, and decomposes the work into a hierarchy: organs, then tissues, then cells, then molecules. Only the leaf molecules execute code. Each invocation follows one path rather than executing the entire hierarchy at once.
 
 Genome files include `mission.md`, `constraints.md`, `decomposition_rules.md`, `role_library/`, and `contracts/handoffs.md`. Optional policies include `guardrails.md` and `repair_policy.md`.
 
@@ -456,7 +456,7 @@ Rather than applying every guideline mechanically, Genesis identifies the decisi
 
 In **interactive mode**, you can participate in that decision. In **autonomous mode**, the agent applies the documented default and logs its reasoning without pausing. QA then revisits UX decisions, but real browser and user testing remain important.
 
-The goal is **intentional interaction design** alongside maintainable code: not just software that runs, but software that makes sense to the people using it.
+The goal is **intentional interaction design** alongside maintainable code, so the software makes sense to the people using it.
 
 ## Working in an instantiated project
 
