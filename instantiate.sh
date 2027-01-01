@@ -109,6 +109,7 @@ if command -v rsync >/dev/null 2>&1; then
     --exclude='/docs/design/' \
     --exclude='/.genesis/project/' \
     --exclude='/.github/' \
+    --exclude='/lib/genesis-test-hooks.js' \
     "$SOURCE/" "$TARGET/"
 else
   # Fallback: copy top level, skipping docs/design (never copy then delete in target)
