@@ -11,7 +11,10 @@ Companion to `genesis-state-foundation.md`. Records provisional v1 choices for t
 | `.genesis/project/project.json` | Project lifecycle and planning position |
 | `.genesis/project/backlog.json` | Ordered story entries with priority |
 | `.genesis/project/work_items/<work_item_id>.json` | Per work item state |
-| `.genesis/project/approvals/<approval_id>.json` | Local story start approvals |
+| `.genesis/project/approvals/<approval_id>.json` | Local backlog and story start approvals |
+| `.genesis/project/definition/*.md` | Project Definition: vision, requirements, architecture, roadmap |
+| `.genesis/project/planning/epics.json` | Epic list |
+| `.genesis/project/planning/phases.json` | Phase list |
 | `.ai/context/genesis/active.json` | Active work item pointer (private) |
 | `.ai/context/genesis/runs/<work_item_id>/run_config.json` | Scoped run config when governance is engaged |
 | `.ai/context/genesis/runs/<work_item_id>/artifacts/<basename>` | Per-work-item workflow artifacts when governance is engaged |
@@ -69,7 +72,7 @@ Concurrent updates must end at revision **44** (four processes times eight updat
 
 | Note | Choice | Tests |
 | ---- | ------ | ----- |
-| 1 Approval before story start | `approve-start` writes `approvals/*.json` with `authenticated: false`. `start-story` enforces backlog, binding hash, and mode. Autonomous mode does not bypass this. One-off types (`bug`, `design_investigation`, `adhoc`) and `--direct-workflow` one-offs skip backlog approval. | `lib/genesis-state.test.js`, `lib/genesis-review-regression.test.js` |
+| 1 Approval before story start | `approve-start --confirm human` writes `approvals/*.json` with `authenticated: false` and `approver_kind: human`. `start-story` enforces backlog approval, scope binding, and safe mode changes; it does not take `--confirm`. A story that already started can resume without a new `approve-start`. One-off types skip backlog approval. | `lib/genesis-state.test.js`, `lib/genesis-review-regression.test.js`, `lib/genesis-pr38-review.test.js` |
 | 2 Next story selection | Sort by `priority` ascending, tie break `work_item_id` lexicographic. Reject missing, self, and cyclic `depends_on`. Empty eligible list returns explicit reason. | backlog tests |
 | 3 One-off work | `start-one-off` for `bug`, `design_investigation`, `adhoc` only. `--direct-workflow` on stories rejected at CLI. Familiar `genesis-run.js` steps after authorized start. | bug skip test, scoped run test, scenario 10 |
 | 4 Crash recovery | `writeJsonAtomic` (temp, fsync, rename). `persistStepCompletion` updates work item under lock first, then atomic scoped `run_config`. `recoverRunState` runs on normal `readRunConfig`, `init`, and `step-complete` when governance is engaged. Stale per-work-item `.lock` files are removed after two minutes. Dual-write faults injected via test-only hooks on `persistStepCompletion`, not production env vars. Migration tracks `created_files` for rollback via `migrate rollback`. | durable write test, persist hooks, recover test, migration retry test, stale lock test |

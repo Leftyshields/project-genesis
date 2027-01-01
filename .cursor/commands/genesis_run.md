@@ -133,7 +133,7 @@ Writes `.ai/context/run_config.json` (`mode`, `issue_id`, `steps`, `halted`, …
 After `node scripts/genesis-state.js init-project`, backlog setup, and story approval, **do not** call `genesis-run init` directly. Authorized entry:
 
 ```bash
-node scripts/genesis-state.js approve-start <work_item_id> [--mode interactive|autonomous] [--note text]
+node scripts/genesis-state.js approve-start <work_item_id> --confirm human [--mode interactive|autonomous] [--note text]
 node scripts/genesis-state.js start-story <work_item_id> [--mode interactive|autonomous]
 node scripts/genesis-state.js start-one-off <work_item_id> [--mode interactive|autonomous]
 ```

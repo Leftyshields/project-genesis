@@ -68,8 +68,9 @@ test('README walkthrough commands succeed in order', () => {
       })
     );
     run(['backlog', 'set', '--file', backlogPath], root);
+    run(['backlog', 'approve', '--confirm', 'human'], root);
     run(['eligible'], root);
-    run(['approve-start', 'wi_login', '--mode', 'interactive'], root);
+    run(['approve-start', 'wi_login', '--mode', 'interactive', '--confirm', 'human'], root);
     run(['status'], root);
     const status = JSON.parse(run(['status'], root));
     assert.ok(status.suggested_next);

@@ -8,16 +8,21 @@ Genesis can now track a whole project as a backlog of stories. You approve each 
 - Scoped runs under `.ai/context/genesis/runs/<work_item_id>/` when governance is engaged
 - Legacy single-run workflow under `.ai/context/run_config.json` until you migrate or `start-story`
 - CLI: `node scripts/genesis-state.js` (run with no args for usage)
+- Enter Genesis Mode: `node scripts/genesis-state.js enter` (shows where the project stands and where to resume; every existing command still works)
 - Nine-step pipeline unchanged; when workflow governance is engaged use `artifact-path <step>` for every step except `execute_plan` and `postmortem` (postmortem returns two scoped paths as JSON)
 
 ## Quick commands
 
 ```bash
+node scripts/genesis-state.js enter
 node scripts/genesis-state.js init-project --project-id <id>
+node scripts/genesis-state.js definition set --artifact vision --file docs/vision.md
+node scripts/genesis-state.js planning apply --file planning-spec.json
 node scripts/genesis-state.js work-item create --id <wi> --type story --capture-issue-id <ISSUE>
 node scripts/genesis-state.js backlog set --file backlog.json
+node scripts/genesis-state.js backlog approve --confirm human
 node scripts/genesis-state.js eligible
-node scripts/genesis-state.js approve-start <wi> [--mode interactive|autonomous]
+node scripts/genesis-state.js approve-start <wi> --confirm human [--mode interactive|autonomous]
 node scripts/genesis-state.js start-story <wi> [--mode interactive|autonomous]
 node scripts/genesis-state.js start-one-off <wi> [--mode interactive|autonomous]
 node scripts/genesis-state.js status
@@ -26,6 +31,10 @@ node scripts/genesis-state.js migrate rollback [--force]
 node scripts/genesis-state.js clear-halt <wi>
 node scripts/genesis-state.js baseline record --evidence <file>
 ```
+
+`--confirm human` is required for `backlog approve` and `approve-start`. Leaving it out, or passing any other value, fails and writes nothing. The flag records a claim, not a verified person: anything that can run the CLI, including an agent, can pass it. Real identity checks are planned for later (D14).
+
+**Upgrading:** a backlog saved before this version has no approval record, so no stories are eligible until you run `backlog approve --confirm human` once. If a story was already in progress, that single backlog approval is enough to resume it with `start-story`; you do not need a new `approve-start` unless the story's scope changed.
 
 When governance is engaged, `status` can also repair derived state. It rebuilds the scoped `run_config.json` from the work item and fills in missing `decisions.tsv` rows. If another command holds the store lock, `status` only reads and changes nothing (stderr: `status: another process holds the store lock, so nothing was repaired or written.`). It exits with code 1 if it finds state it cannot repair.
 
@@ -69,6 +78,6 @@ Example `backlog.json`:
 ## Planned later
 
 - Authenticated multi-creator approvals (D14)
-- Full Project Definition wizard (D18)
+- A fuller guided Project Definition wizard (the core D18 flow already works through `enter`, `definition set`, `planning apply` and `backlog approve`)
 - Reconcile automation (D10 contract)
 - Collective Reflect automation

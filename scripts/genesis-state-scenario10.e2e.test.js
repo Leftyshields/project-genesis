@@ -93,8 +93,9 @@ test('scenario 10 epic two stories dependency and artifact isolation via CLI', (
       'utf-8'
     );
     runNode(stateCli, ['backlog', 'set', '--file', 'backlog.json'], root);
+    runNode(stateCli, ['backlog', 'approve', '--confirm', 'human'], root);
 
-    runNode(stateCli, ['approve-start', 'wi_story_a'], root);
+    runNode(stateCli, ['approve-start', 'wi_story_a', '--confirm', 'human'], root);
     runNode(stateCli, ['start-story', 'wi_story_a'], root);
 
     const issueA = 'EPH-STORY-A';
@@ -136,7 +137,7 @@ test('scenario 10 epic two stories dependency and artifact isolation via CLI', (
     assert.strictEqual(eligible.eligible.length, 1);
     assert.strictEqual(eligible.eligible[0].work_item_id, 'wi_story_b');
 
-    runNode(stateCli, ['approve-start', 'wi_story_b'], root);
+    runNode(stateCli, ['approve-start', 'wi_story_b', '--confirm', 'human'], root);
     runNode(stateCli, ['start-story', 'wi_story_b'], root);
     const capAPath = genesis.scopedArtifactRel('wi_story_a', '.ai/context/last_capture.md');
     assert.throws(() => {
