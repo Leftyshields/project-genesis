@@ -34,7 +34,7 @@ node scripts/genesis-state.js baseline record --evidence <file>
 
 `--confirm human` is required for `backlog approve` and `approve-start`. Leaving it out, or passing any other value, fails and writes nothing. The flag records a claim, not a verified person: anything that can run the CLI, including an agent, can pass it. Real identity checks are planned for later (D14).
 
-**Upgrading:** a backlog saved before this version has no approval record, so no stories are eligible until you run `backlog approve --confirm human` once.
+**Upgrading:** a backlog saved before this version has no approval record, so no stories are eligible until you run `backlog approve --confirm human` once. If a story was already in progress, that single backlog approval is enough to resume it with `start-story`; you do not need a new `approve-start` unless the story's scope changed.
 
 When governance is engaged, `status` can also repair derived state. It rebuilds the scoped `run_config.json` from the work item and fills in missing `decisions.tsv` rows. If another command holds the store lock, `status` only reads and changes nothing (stderr: `status: another process holds the store lock, so nothing was repaired or written.`). It exits with code 1 if it finds state it cannot repair.
 

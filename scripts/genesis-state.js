@@ -37,7 +37,7 @@ function usage() {
   node scripts/genesis-state.js backlog set --file <path>
   node scripts/genesis-state.js backlog approve --confirm human [--note text]
   node scripts/genesis-state.js definition set --artifact vision|requirements|architecture|roadmap (--file <path> | --text <text>)
-  node scripts/genesis-state.js planning apply --file <spec.json>
+  node scripts/genesis-state.js planning apply --file <spec.json> [--replace]
   node scripts/genesis-state.js mode switch <work_item_id> --mode interactive|autonomous
   node scripts/genesis-state.js requirement add --text <text> [--file <stories.json>]
   node scripts/genesis-state.js eligible
@@ -78,9 +78,10 @@ const KNOWN_FLAGS = new Set([
   '--work-item-id',
   '--help',
   '--force',
+  '--replace',
 ]);
 
-const VALUELESS_FLAGS = new Set(['--direct-workflow', '--help', '--force']);
+const VALUELESS_FLAGS = new Set(['--direct-workflow', '--help', '--force', '--replace']);
 
 function assertNoUnknownFlags(argv, options = {}) {
   for (let i = 0; i < argv.length; i += 1) {
@@ -192,7 +193,10 @@ if (require.main === module) {
       if (!file) throw new Error('planning apply requires --file');
       const rel = path.relative(repoRoot, path.resolve(repoRoot, file)).replace(/\\/g, '/');
       const data = JSON.parse(gfs.readFileSync(repoRoot, rel, 'utf-8'));
-      const result = projectMode.applyPlanningSpec(repoRoot, data);
+      const result = projectMode.applyPlanningSpec(repoRoot, {
+        ...data,
+        backlog_mode: argv.includes('--replace') ? 'replace' : 'merge',
+      });
       console.log(JSON.stringify(result, null, 2));
     } else if (cmd === 'mode' && argv[1] === 'switch') {
       const workItemId = argv[2];

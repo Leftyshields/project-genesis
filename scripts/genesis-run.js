@@ -345,6 +345,10 @@ function initRun(repoRoot, options = {}) {
   const preserveSteps = options.preserveSteps !== false;
 
   if (existing && existing.mode !== mode) {
+    const wiId = options.workItemId || existing.work_item_id || gs?.activeWorkItemId(repoRoot);
+    if (gs && wiId) {
+      require('../lib/genesis-project-mode.js').assertExecutionModeChangeAllowed(repoRoot, wiId, mode);
+    }
     if (existing.mode === 'interactive' && mode === 'autonomous' && !existing.halted) {
       existing.mode = 'autonomous';
       existing.mode_engaged_at = new Date().toISOString();
