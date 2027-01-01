@@ -4,7 +4,7 @@ set -euo pipefail
 # Build a PATH with instantiate.sh cp-fallback tools and node/npm, without rsync visible.
 BIN_DIR="${RUNNER_TEMP}/instantiate-bin"
 mkdir -p "${BIN_DIR}"
-TOOLS=(mkdir rm ls basename touch cp sh cat env node npm)
+TOOLS=(mkdir rm ls basename dirname touch cp sh cat env node npm)
 for tool in "${TOOLS[@]}"; do
   resolved=$(command -v "${tool}")
   ln -sf "${resolved}" "${BIN_DIR}/${tool}"

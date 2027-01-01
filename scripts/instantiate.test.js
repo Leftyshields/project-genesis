@@ -90,6 +90,11 @@ exec "${realCp}" "$@"
   return { binDir, pathEnv, proofFile };
 }
 
+function envForVerify() {
+  const standard = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin';
+  return { ...process.env, PATH: `${standard}:${process.env.PATH || ''}` };
+}
+
 function runInstantiate(sourceDir, targetDir, extraArgs, options = {}) {
   const env = { ...process.env, ...(options.env || {}) };
   let cpFallbackMeta;
@@ -545,6 +550,7 @@ test('instantiate.sh cp fallback verified install runs npm test', () => {
       cwd: targetDir,
       encoding: 'utf-8',
       stdio: 'pipe',
+      env: envForVerify(),
     });
     assertFreshInstallPlanningMutations(targetDir, 'cp');
   } finally {
