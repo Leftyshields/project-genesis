@@ -2,7 +2,7 @@
 
 Register of decisions for multiplayer Genesis. **Ratified** and **accepted** decisions are binding as recorded in each section. Other recommendations are suggestions until Brian records a choice.
 
-Review update: ChatGPT's review, accepted by Brian on Dec 30, 2026, reframed D1 and D4, updated several recommendations, added D10 to D17, and set a decision order. D1 is a Working direction with decision type mapping still OPEN. Brian ratified D4 on Dec 30, 2026 (see D4). Brian ratified D9 and D15 on Dec 30, 2026. Brian accepted the recorded recommendations for **D6, D7, D10, D11, D12** on Dec 30, 2026 (see each section). For **D18**, Brian accepted formalization of the **Project Definition** stage on the same date; mechanics and schemas stay OPEN. Other decisions stay OPEN.
+Review update: ChatGPT's review, accepted by Brian on Dec 30, 2026, reframed D1 and D4, updated several recommendations, added D10 to D17, and set a decision order. D1 is a Working direction with decision type mapping still OPEN. Brian ratified D4 on Dec 30, 2026 (see D4). Brian ratified D9 and D15 on Dec 30, 2026. Brian accepted the recorded recommendations for **D6, D10, D11, D12** on Dec 30, 2026 (see each section). Brian ratified **D3, D7, D8**, and **D18** (product planning mechanics) on Dec 31, 2026. Other decisions stay OPEN.
 
 Related intake: `docs/design/multiplayer-intake.md`. Parent Capture: issue #31.
 
@@ -72,7 +72,7 @@ How learnings reach the originating Genesis repo.
 
 ## D3. Invocation phrase
 
-**Status:** OPEN
+**Status:** RATIFIED (Brian, Dec 31, 2026): (a).
 
 How a collaborator enters genesis mode in their agent.
 
@@ -84,7 +84,9 @@ How a collaborator enters genesis mode in their agent.
 
 (c) Decide after trying guided flows.
 
-**Recommendation** (ChatGPT's review, accepted by Brian on Dec 30, 2026): (a) adopt "Enter Genesis Mode" while keeping existing commands working. Earlier recommendation (c) is superseded. Brian has not chosen the phrase himself; this is review feedback.
+**Decision** (ratified by Brian on Dec 31, 2026): Adopt **Enter Genesis Mode** as the single guided entry (`node scripts/genesis-state.js enter`). Every existing command and script keeps working unchanged.
+
+**Prior recommendation** (ChatGPT's review, accepted by Brian on Dec 30, 2026): (a).
 
 ---
 
@@ -164,7 +166,7 @@ Whether the coding agent talks to Genesis or becomes Genesis.
 
 ## D7. Where shared project context lives
 
-**Status:** Accepted by Brian on Dec 30, 2026: (d). **OPEN:** exact directory and schema layout.
+**Status:** RATIFIED (Brian, Dec 31, 2026): (d) with layout under `.genesis/project/`. **OPEN:** multiplayer-only extensions beyond v1 Project Definition paths.
 
 Where durable multi creator project context is stored in the repo.
 
@@ -186,7 +188,7 @@ Where durable multi creator project context is stored in the repo.
 
 ## D8. Switching between interactive and autonomous
 
-**Status:** OPEN
+**Status:** RATIFIED (Brian, Dec 31, 2026): (a) with enforceable safe checkpoints in the state CLI.
 
 How much to explain the mode choice and whether users can switch mid run.
 
@@ -198,7 +200,11 @@ R3 (intake) records that creators must understand mode implications and whether 
 
 (b) Keep today's behavior.
 
-**Recommendation** (ChatGPT's review, accepted by Brian on Dec 30, 2026): (a) explain implications and allow safe switching at checkpoints without losing progress. On `main`, `init --autonomous` upgrades interactive to autonomous and preserves completed steps. Downgrading autonomous to interactive is rejected by `scripts/genesis-run.js`; starting fresh or downgrading requires deleting `.ai/context/run_config.json` per `.cursor/commands/genesis_run.md`.
+**Decision** (ratified by Brian on Dec 31, 2026): Switching in either direction is allowed only at **safe checkpoints** enforced by `mode switch` (refuses during `execute_plan` or in-flight QA). Completed steps are preserved; approvals are not bypassed.
+
+**Safe checkpoint (v1):** work item not halted; not in active `execute_plan`; no incomplete governed QA reservation.
+
+**Prior recommendation** (ChatGPT's review, accepted by Brian on Dec 30, 2026): (a).
 
 ---
 
@@ -346,15 +352,20 @@ Related: A5.
 
 ## D18. Product planning and work decomposition
 
-**Status:** Accepted by Brian on Dec 30, 2026: formalize the **Project Definition** stage. Mechanics and schemas stay open; formalization details for **Story Development** relative to epics, phases and work items beyond the existing nine-step loop stay open.
+**Status:** RATIFIED (Brian, Dec 31, 2026): epics and phases organize work; stories are executable work items; the backlog is approved and versioned before story development proceeds.
 
 Establishes the relationship between ideation, product definition, epics, phases, stories, work items and their execution.
 
 **Options:** To be compared during design.
 
-**Decision** (accepted in part by Brian on Dec 30, 2026): Formalize **Project Definition** as the product planning workflow from ideation through approved roadmap and backlog. Reuse Capture, Explore, Design and planning patterns where appropriate without treating backlog creation as shipped software.
+**Decision** (ratified by Brian on Dec 31, 2026):
 
-**OPEN** (not yet accepted): Mechanics and schemas for epics, phases, stories, work items and backlog automation; explicit formalization of **Story Development** as distinct from Project Definition (the canonical nine-step loop per story already exists in `workflow.md`). Brian's agreed requirement A14 records the product intent.
+- **Project Definition** artifacts live under `.genesis/project/definition/` (vision, requirements, architecture, roadmap) and `.genesis/project/planning/` (epics and phases).
+- Backlog entries reference existing work items (with `epic_id`, `phase_id`, `depends_on`, priorities, acceptance criteria on the backlog row).
+- **Backlog approval** is a separate local record tied to an exact `backlog.json` revision; changes invalidate prior backlog approval before stories become eligible.
+- **Story Development** remains the existing nine-step workflow, one story at a time, using prior story start approvals and eligibility rules.
+
+**Deferred:** full wizard automation, authenticated approvals (D14), Reconcile automation (D10 artifact contract), multiplayer concurrency (D13).
 
 **Prior recommendation** (ChatGPT's planning feedback, Dec 30, 2026): Also formalize Story Development and treat stories as work items with epics and phases as grouping only. See `docs/design/genesis-state-foundation.md` sections A to D.
 

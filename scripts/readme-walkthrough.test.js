@@ -68,6 +68,7 @@ test('README walkthrough commands succeed in order', () => {
       })
     );
     run(['backlog', 'set', '--file', backlogPath], root);
+    run(['backlog', 'approve', '--confirm', 'human'], root);
     run(['eligible'], root);
     run(['approve-start', 'wi_login', '--mode', 'interactive'], root);
     run(['status'], root);

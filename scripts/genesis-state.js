@@ -24,15 +24,22 @@
 const path = require('path');
 const gfs = require('../lib/genesis-fs.js');
 const genesis = require('../lib/genesis-state.js');
+const projectMode = require('../lib/genesis-project-mode.js');
 const { initRun } = require('./genesis-run.js');
 
 function usage() {
   console.log(`Usage:
+  node scripts/genesis-state.js enter
   node scripts/genesis-state.js init-project --project-id <id>
   node scripts/genesis-state.js status
     (may repair run_config and decisions; read only while the store lock is busy; exits 1 if state can't be repaired)
   node scripts/genesis-state.js work-item create --id <id> [--type story|bug|design_investigation|adhoc] [--epic-id <id>] [--phase-id <id>] [--capture-issue-id <id>] [--depends-on a,b] [--direct-workflow]
   node scripts/genesis-state.js backlog set --file <path>
+  node scripts/genesis-state.js backlog approve [--confirm human] [--note text]
+  node scripts/genesis-state.js definition set --artifact vision|requirements|architecture|roadmap (--file <path> | --text <text>)
+  node scripts/genesis-state.js planning apply --file <spec.json>
+  node scripts/genesis-state.js mode switch <work_item_id> --mode interactive|autonomous
+  node scripts/genesis-state.js requirement add --text <text> [--file <stories.json>]
   node scripts/genesis-state.js eligible
   node scripts/genesis-state.js approve-start <work_item_id> [--mode interactive|autonomous] [--note text]
   node scripts/genesis-state.js start-story <work_item_id> [--mode interactive|autonomous]
@@ -64,6 +71,9 @@ const KNOWN_FLAGS = new Set([
   '--file',
   '--mode',
   '--note',
+  '--confirm',
+  '--artifact',
+  '--text',
   '--evidence',
   '--work-item-id',
   '--help',
@@ -114,7 +124,9 @@ if (require.main === module) {
     const allowForce = cmd === 'migrate' && argv[1] === 'rollback';
     assertNoUnknownFlags(argv.slice(1), { allowForce });
 
-    if (cmd === 'init-project') {
+    if (cmd === 'enter') {
+      console.log(JSON.stringify(projectMode.discoverGenesisEntry(repoRoot), null, 2));
+    } else if (cmd === 'init-project') {
       const projectId = parseFlag(argv, '--project-id');
       if (!projectId) throw new Error('init-project requires --project-id');
       const record = genesis.initProjectStore(repoRoot, { project_id: projectId });
@@ -160,6 +172,45 @@ if (require.main === module) {
       const data = JSON.parse(gfs.readFileSync(repoRoot, rel, 'utf-8'));
       genesis.saveBacklog(repoRoot, data);
       console.log(JSON.stringify({ saved: true }, null, 2));
+    } else if (cmd === 'backlog' && argv[1] === 'approve') {
+      const note = parseFlag(argv, '--note');
+      const confirm = parseFlag(argv, '--confirm') || 'human';
+      const record = projectMode.recordBacklogApproval(repoRoot, {
+        note: note || undefined,
+        confirm,
+      });
+      console.log(JSON.stringify(record, null, 2));
+    } else if (cmd === 'definition' && argv[1] === 'set') {
+      const artifact = parseFlag(argv, '--artifact');
+      if (!artifact) throw new Error('definition set requires --artifact');
+      const file = parseFlag(argv, '--file');
+      const text = parseFlag(argv, '--text');
+      const result = projectMode.setDefinitionArtifact(repoRoot, { artifact, file, text });
+      console.log(JSON.stringify(result, null, 2));
+    } else if (cmd === 'planning' && argv[1] === 'apply') {
+      const file = parseFlag(argv, '--file');
+      if (!file) throw new Error('planning apply requires --file');
+      const rel = path.relative(repoRoot, path.resolve(repoRoot, file)).replace(/\\/g, '/');
+      const data = JSON.parse(gfs.readFileSync(repoRoot, rel, 'utf-8'));
+      const result = projectMode.applyPlanningSpec(repoRoot, data);
+      console.log(JSON.stringify(result, null, 2));
+    } else if (cmd === 'mode' && argv[1] === 'switch') {
+      const workItemId = argv[2];
+      if (!workItemId) throw new Error('mode switch requires work_item_id');
+      const mode = parseFlag(argv, '--mode');
+      if (!mode) throw new Error('mode switch requires --mode interactive|autonomous');
+      const result = projectMode.switchWorkItemExecutionMode(repoRoot, workItemId, { mode });
+      console.log(JSON.stringify(result, null, 2));
+    } else if (cmd === 'requirement' && argv[1] === 'add') {
+      const text = parseFlag(argv, '--text');
+      const file = parseFlag(argv, '--file');
+      let stories;
+      if (file) {
+        const rel = path.relative(repoRoot, path.resolve(repoRoot, file)).replace(/\\/g, '/');
+        stories = JSON.parse(gfs.readFileSync(repoRoot, rel, 'utf-8')).stories;
+      }
+      const result = projectMode.addRequirementAfterLaunch(repoRoot, { text, stories });
+      console.log(JSON.stringify(result, null, 2));
     } else if (cmd === 'eligible') {
       console.log(JSON.stringify(genesis.listEligibleStories(repoRoot), null, 2));
     } else if (cmd === 'approve-start') {
@@ -167,9 +218,11 @@ if (require.main === module) {
       if (!workItemId) throw new Error('approve-start requires work_item_id');
       const note = parseFlag(argv, '--note');
       const modeAppr = parseFlag(argv, '--mode');
+      const confirm = parseFlag(argv, '--confirm') || 'human';
       const record = genesis.recordStoryStartApproval(repoRoot, workItemId, {
         note: note || undefined,
         mode: modeAppr || undefined,
+        confirm,
       });
       console.log(JSON.stringify(record, null, 2));
     } else if (cmd === 'start-story') {

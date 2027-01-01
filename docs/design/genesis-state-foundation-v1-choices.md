@@ -11,7 +11,10 @@ Companion to `genesis-state-foundation.md`. Records provisional v1 choices for t
 | `.genesis/project/project.json` | Project lifecycle and planning position |
 | `.genesis/project/backlog.json` | Ordered story entries with priority |
 | `.genesis/project/work_items/<work_item_id>.json` | Per work item state |
-| `.genesis/project/approvals/<approval_id>.json` | Local story start approvals |
+| `.genesis/project/approvals/<approval_id>.json` | Local backlog and story start approvals |
+| `.genesis/project/definition/*.md` | Project Definition: vision, requirements, architecture, roadmap |
+| `.genesis/project/planning/epics.json` | Epic list |
+| `.genesis/project/planning/phases.json` | Phase list |
 | `.ai/context/genesis/active.json` | Active work item pointer (private) |
 | `.ai/context/genesis/runs/<work_item_id>/run_config.json` | Scoped run config when governance is engaged |
 | `.ai/context/genesis/runs/<work_item_id>/artifacts/<basename>` | Per-work-item workflow artifacts when governance is engaged |

@@ -93,6 +93,7 @@ test('scenario 10 epic two stories dependency and artifact isolation via CLI', (
       'utf-8'
     );
     runNode(stateCli, ['backlog', 'set', '--file', 'backlog.json'], root);
+    runNode(stateCli, ['backlog', 'approve', '--confirm', 'human'], root);
 
     runNode(stateCli, ['approve-start', 'wi_story_a'], root);
     runNode(stateCli, ['start-story', 'wi_story_a'], root);
