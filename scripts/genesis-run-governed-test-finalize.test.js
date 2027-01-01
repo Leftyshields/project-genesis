@@ -694,9 +694,11 @@ test('R10: finalize refuses missing caller execution id but keeps evidence', () 
       run.finalizeRunTests(root, {}, noId, { exitCode: 0, output: 'orphan\n' })
     );
     assert.strictEqual(out.publishRefused, true);
+    assert.strictEqual(out.publishRefusedMessage, run.QA_GOVERNED_RESERVATION_MISSING_MSG);
     const qaRel = genesis.artifactWritePath(root, 'qa');
     assert.ok(!fs.existsSync(path.join(root, qaRel)));
-    assert.ok(fs.existsSync(path.join(root, prep.evidenceDirRel, 'test_results.json')));
+    assert.ok(fs.existsSync(path.join(root, prep.evidenceDirRel, 'test_run.log')));
+    assert.ok(!fs.existsSync(path.join(root, prep.evidenceDirRel, 'test_results.json')));
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -775,7 +777,7 @@ test('R11: publication refused when both qa reservation fields cleared on work i
       qa_latest_generation: undefined,
     });
     const wi = genesis.readWorkItem(root, 'wi_pub_both');
-    assert.strictEqual(run.governedQaMayPublishAuthoritative(genesis, wi, prep), false);
+    assert.strictEqual(run.governedQaMayPublishAuthoritative(genesis, root, wi, prep), false);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -789,7 +791,7 @@ test('R11: publication refused when only qa_execution_id cleared', () => {
     const wi0 = genesis.readWorkItem(root, 'wi_pub_id');
     genesis.writeWorkItem(root, { ...wi0, qa_execution_id: null });
     const wi = genesis.readWorkItem(root, 'wi_pub_id');
-    assert.strictEqual(run.governedQaMayPublishAuthoritative(genesis, wi, prep), false);
+    assert.strictEqual(run.governedQaMayPublishAuthoritative(genesis, root, wi, prep), false);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -804,7 +806,7 @@ test('R11: publication refused when only qa_latest_generation cleared', () => {
     delete wi0.qa_latest_generation;
     genesis.writeWorkItem(root, wi0);
     const wi = genesis.readWorkItem(root, 'wi_pub_gen');
-    assert.strictEqual(run.governedQaMayPublishAuthoritative(genesis, wi, prep), false);
+    assert.strictEqual(run.governedQaMayPublishAuthoritative(genesis, root, wi, prep), false);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -818,11 +820,11 @@ test('R11: publication refused on generation mismatch', () => {
     const prep2 = prepLocked(root, { attempt: 2 });
     const wi = genesis.readWorkItem(root, 'wi_pub_gm');
     assert.strictEqual(
-      run.governedQaMayPublishAuthoritative(genesis, wi, prep1),
+      run.governedQaMayPublishAuthoritative(genesis, root, wi, prep1),
       false
     );
     assert.strictEqual(
-      run.governedQaMayPublishAuthoritative(genesis, wi, prep2),
+      run.governedQaMayPublishAuthoritative(genesis, root, wi, prep2),
       true
     );
   } finally {
@@ -841,7 +843,7 @@ test('R11: publication refused on execution id mismatch', () => {
       qa_execution_id: '00000000-0000-4000-8000-000000000001',
     });
     const wiBad = genesis.readWorkItem(root, 'wi_pub_im');
-    assert.strictEqual(run.governedQaMayPublishAuthoritative(genesis, wiBad, prep), false);
+    assert.strictEqual(run.governedQaMayPublishAuthoritative(genesis, root, wiBad, prep), false);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -989,7 +991,7 @@ test('R12: rollback and remigrate leaves stale authoritative QA ineffective', ()
     assert.throws(
       () =>
         genesis.validateGovernedStepGateContent(root, 'postmortem', [postRel, closureRel]),
-      /incomplete/i
+      /incomplete|scope or requirements change|not complete for the current scope/i
     );
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
@@ -1010,8 +1012,10 @@ test('R12: hand-deleted qa_latest_generation makes effective QA incomplete and i
     genesis.writeWorkItem(root, wi0);
     const effective = genesis.readEffectiveQaResults(root, 'wi_delgen');
     assert.strictEqual(effective.qa_incomplete, true);
-    const gate = run.validateStepGate(root, 'qa', { requireOrder: false });
-    assert.strictEqual(gate.valid, false);
+    assert.throws(
+      () => run.validateStepGate(root, 'qa', { requireOrder: false }),
+      /not complete for the current scope/
+    );
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -1038,9 +1042,8 @@ test('R12: legacy authoritative QA without generation still passes when item nev
       revision: d.revision + 1,
     }));
     const effective = genesis.readEffectiveQaResults(root, 'wi_leg');
-    assert.strictEqual(effective.qa_incomplete, undefined);
-    assert.strictEqual(effective.final_passed, true);
-    assert.notStrictEqual(effective.qa_incomplete, true);
+    assert.strictEqual(effective.qa_incomplete, true);
+    assert.strictEqual(effective.final_passed, false);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -1177,7 +1180,7 @@ test('R13: legacy pass not re-adopted after governed fail, rollback, and remigra
     }
     assert.throws(
       () => genesis.validateGovernedStepGateContent(root, 'postmortem', [postRel, closureRel]),
-      /incomplete/i
+      /incomplete|scope or requirements change|not complete for the current scope|Genesis tracked scope and requirements/i
     );
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
@@ -1199,14 +1202,14 @@ test('R13: legacy pass not re-adopted when governed run pending then rollback re
   }
 });
 
-test('R13: legacy pass without governed history is still adopted on migrate', () => {
+test('R13: legacy pass without governed history is incomplete until fresh hashed run', () => {
   const root = mkdtemp();
   try {
     writeLegacyUngovernedQaPass(root);
     remigrateWorkItem(root, 'wi_clean');
     const effective = genesis.readEffectiveQaResults(root, 'wi_clean');
-    assert.strictEqual(effective.final_passed, true);
-    assert.notStrictEqual(effective.qa_incomplete, true);
+    assert.strictEqual(effective.qa_incomplete, true);
+    assert.strictEqual(effective.final_passed, false);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

@@ -167,7 +167,7 @@ That start path calls `genesis-run init` with authorization, sets the active wor
 5. **Autonomous behaviors:**
    - **Design:** follow **design-twice** (two alternatives, red flags, abandon point) and **engineering-principles**; auto-generate with `Rationale:` per decision; skip confirmation gate. If the run has a user-facing surface, follow `ux-laws`: apply map Defaults, write `### UX tradeoff:` blocks (ingested into the trail at design step complete), **do not** ask Socratic UX questions.
    - **Code review:** follow **review-triage** buckets; auto-fix safe **Act on** items → `code_review_changelog.md`; log manual-review items without halting.
-   - **QA:** `node scripts/genesis-run.js test` (requires current `approve-start` for backlog stories, same as step-complete); on failure, one remediation (review → fix → `test --attempt 2 --remediation`); defer manual checklist items.
+   - **QA:** `node scripts/genesis-run.js test` (requires current `approve-start` for backlog stories, same as step-complete); each run records scope and requirements hashes, and a pass stops counting once scope or requirements change and the story is reapproved, so rerun when Genesis says the pass is stale, even after QA step-complete; on failure, one remediation (review → fix → `test --attempt 2 --remediation`); defer manual checklist items.
    - **Postmortem:** include run summary (decisions, fixes, QA results, manual flags) + closure doc.
 6. If `--reflect`, run `/reflection` after postmortem.
 
