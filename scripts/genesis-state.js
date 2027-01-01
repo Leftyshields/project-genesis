@@ -9,7 +9,7 @@
  *   node scripts/genesis-state.js work-item create --id <id> [--type story|bug] ...
  *   node scripts/genesis-state.js backlog set --file <json>
  *   node scripts/genesis-state.js eligible
- *   node scripts/genesis-state.js approve-start <work_item_id> [--mode interactive|autonomous] [--note text]
+ *   node scripts/genesis-state.js approve-start <work_item_id> --confirm human [--mode interactive|autonomous] [--note text]
  *   node scripts/genesis-state.js start-story <work_item_id> [--mode interactive|autonomous]
  *   node scripts/genesis-state.js start-one-off <work_item_id> [--mode interactive|autonomous]
  *   node scripts/genesis-state.js clear-halt <work_item_id>
@@ -35,13 +35,13 @@ function usage() {
     (may repair run_config and decisions; read only while the store lock is busy; exits 1 if state can't be repaired)
   node scripts/genesis-state.js work-item create --id <id> [--type story|bug|design_investigation|adhoc] [--epic-id <id>] [--phase-id <id>] [--capture-issue-id <id>] [--depends-on a,b] [--direct-workflow]
   node scripts/genesis-state.js backlog set --file <path>
-  node scripts/genesis-state.js backlog approve [--confirm human] [--note text]
+  node scripts/genesis-state.js backlog approve --confirm human [--note text]
   node scripts/genesis-state.js definition set --artifact vision|requirements|architecture|roadmap (--file <path> | --text <text>)
   node scripts/genesis-state.js planning apply --file <spec.json>
   node scripts/genesis-state.js mode switch <work_item_id> --mode interactive|autonomous
   node scripts/genesis-state.js requirement add --text <text> [--file <stories.json>]
   node scripts/genesis-state.js eligible
-  node scripts/genesis-state.js approve-start <work_item_id> [--mode interactive|autonomous] [--note text]
+  node scripts/genesis-state.js approve-start <work_item_id> --confirm human [--mode interactive|autonomous] [--note text]
   node scripts/genesis-state.js start-story <work_item_id> [--mode interactive|autonomous]
   node scripts/genesis-state.js start-one-off <work_item_id> [--mode interactive|autonomous]
   node scripts/genesis-state.js clear-halt <work_item_id>
@@ -174,7 +174,7 @@ if (require.main === module) {
       console.log(JSON.stringify({ saved: true }, null, 2));
     } else if (cmd === 'backlog' && argv[1] === 'approve') {
       const note = parseFlag(argv, '--note');
-      const confirm = parseFlag(argv, '--confirm') || 'human';
+      const confirm = parseFlag(argv, '--confirm');
       const record = projectMode.recordBacklogApproval(repoRoot, {
         note: note || undefined,
         confirm,
@@ -218,7 +218,7 @@ if (require.main === module) {
       if (!workItemId) throw new Error('approve-start requires work_item_id');
       const note = parseFlag(argv, '--note');
       const modeAppr = parseFlag(argv, '--mode');
-      const confirm = parseFlag(argv, '--confirm') || 'human';
+      const confirm = parseFlag(argv, '--confirm');
       const record = genesis.recordStoryStartApproval(repoRoot, workItemId, {
         note: note || undefined,
         mode: modeAppr || undefined,

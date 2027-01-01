@@ -22,7 +22,7 @@ node scripts/genesis-state.js work-item create --id <wi> --type story --capture-
 node scripts/genesis-state.js backlog set --file backlog.json
 node scripts/genesis-state.js backlog approve --confirm human
 node scripts/genesis-state.js eligible
-node scripts/genesis-state.js approve-start <wi> [--mode interactive|autonomous]
+node scripts/genesis-state.js approve-start <wi> --confirm human [--mode interactive|autonomous]
 node scripts/genesis-state.js start-story <wi> [--mode interactive|autonomous]
 node scripts/genesis-state.js start-one-off <wi> [--mode interactive|autonomous]
 node scripts/genesis-state.js status
@@ -31,6 +31,10 @@ node scripts/genesis-state.js migrate rollback [--force]
 node scripts/genesis-state.js clear-halt <wi>
 node scripts/genesis-state.js baseline record --evidence <file>
 ```
+
+`--confirm human` is required for `backlog approve` and `approve-start`. Leaving it out, or passing any other value, fails and writes nothing. The flag records a claim, not a verified person: anything that can run the CLI, including an agent, can pass it. Real identity checks are planned for later (D14).
+
+**Upgrading:** a backlog saved before this version has no approval record, so no stories are eligible until you run `backlog approve --confirm human` once.
 
 When governance is engaged, `status` can also repair derived state. It rebuilds the scoped `run_config.json` from the work item and fills in missing `decisions.tsv` rows. If another command holds the store lock, `status` only reads and changes nothing (stderr: `status: another process holds the store lock, so nothing was repaired or written.`). It exits with code 1 if it finds state it cannot repair.
 

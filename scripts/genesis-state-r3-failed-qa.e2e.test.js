@@ -90,7 +90,7 @@ test('R3: failed QA flow allows postmortem with failed delivery and blocks depen
     );
     runNode(stateCli, ['backlog', 'set', '--file', 'backlog.json'], root);
     runNode(stateCli, ['backlog', 'approve', '--confirm', 'human'], root);
-    runNode(stateCli, ['approve-start', 'wi_a', '--mode', 'interactive'], root);
+    runNode(stateCli, ['approve-start', 'wi_a', '--mode', 'interactive', '--confirm', 'human'], root);
     runNode(stateCli, ['start-story', 'wi_a', '--mode', 'interactive'], root);
 
     const preQa = STEP_ORDER.slice(0, STEP_ORDER.indexOf('qa'));

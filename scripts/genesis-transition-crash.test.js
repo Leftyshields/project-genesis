@@ -7,9 +7,7 @@ const assert = require('assert');
 const test = require('node:test');
 const genesis = require('../lib/genesis-state.js');
 
-function saveApprovedBacklog(root, payload) {
-  return genesis.saveBacklog(root, payload, { autoApprove: true });
-}
+const { saveApprovedBacklog } = require('../tests/fixtures/approved-backlog.js');
 const { initRun, stepComplete } = require('./genesis-run.js');
 
 function mkdtemp() {
@@ -109,7 +107,7 @@ test('crash injection: cold start-story retry after fail-before-init-run', () =>
       capture_issue_id: 'EPH-COLD',
     });
     saveApprovedBacklog(root, { stories: [{ work_item_id: 'wi_cold', priority: 1 }] });
-    genesis.recordStoryStartApproval(root, 'wi_cold');
+    genesis.recordStoryStartApproval(root, 'wi_cold', { confirm: 'human' });
     genesis.__setStartStoryTestHooksForTests({ failBeforeInitRun: true });
     assert.throws(
       () =>
