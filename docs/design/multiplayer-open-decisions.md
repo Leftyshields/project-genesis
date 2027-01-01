@@ -363,7 +363,7 @@ Establishes the relationship between ideation, product definition, epics, phases
 **Decision** (ratified by Brian on Dec 31, 2026):
 
 - **Project Definition** artifacts live under `.genesis/project/definition/` (vision, requirements, architecture, roadmap) and `.genesis/project/planning/` (epics and phases).
-- Backlog entries reference existing work items (with `epic_id`, `phase_id`, `depends_on`, priorities, acceptance criteria on the backlog row).
+- Backlog rows reference existing work items by `work_item_id`, with priority and acceptance criteria. Epic, phase, and dependencies come from the planning spec (`planning apply`) and are stored on each work item.
 - **Backlog approval** is a separate local record tied to an exact `backlog.json` revision; changes invalidate prior backlog approval before stories become eligible.
 - **Story Development** remains the existing nine-step workflow, one story at a time, using prior story start approvals and eligibility rules.
 
