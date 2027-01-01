@@ -718,10 +718,29 @@ function writeGovernedQaEvidenceResultsHardLink(repoRoot, finalRel, data) {
  * @param {object} wi
  * @param {object} prep
  */
+function qaExecutionWithReserveHashes(gs, repoRoot, prep) {
+  const ex = prep.qaExecution;
+  if (!ex) return ex;
+  if (
+    ex.approval_binding_hash_at_reserve != null ||
+    ex.requirements_scope_hash_at_reserve != null
+  ) {
+    return ex;
+  }
+  const meta = gs.readQaReservationMeta(repoRoot, prep.workItemId, ex.executionId);
+  if (!meta) return ex;
+  return {
+    ...ex,
+    approval_binding_hash_at_reserve: meta.approval_binding_hash_at_reserve,
+    requirements_scope_hash_at_reserve: meta.requirements_scope_hash_at_reserve,
+  };
+}
+
 function governedQaMayPublishAuthoritative(gs, repoRoot, wi, prep) {
   if (!prep.governed || !prep.qaExecution) return true;
-  if (!gs.qaExecutionMatchesWorkItemReservation(wi, prep.qaExecution)) return false;
-  return gs.qaExecutionReserveHashesStillCurrent(repoRoot, prep.workItemId, prep.qaExecution);
+  const execution = qaExecutionWithReserveHashes(gs, repoRoot, prep);
+  if (!gs.qaExecutionMatchesWorkItemReservation(wi, execution)) return false;
+  return gs.qaExecutionReserveHashesStillCurrent(repoRoot, prep.workItemId, execution);
 }
 
 /**
@@ -876,9 +895,10 @@ function finalizeRunTests(repoRoot, options, prep, executed) {
     };
     if (!mayPublish) {
       out.publishRefused = true;
+      const execution = qaExecutionWithReserveHashes(gs, repoRoot, prep);
       const scopeStale =
-        gs.qaExecutionMatchesWorkItemReservation(wiNow, prep.qaExecution) &&
-        !gs.qaExecutionReserveHashesStillCurrent(repoRoot, prep.workItemId, prep.qaExecution);
+        gs.qaExecutionMatchesWorkItemReservation(wiNow, execution) &&
+        !gs.qaExecutionReserveHashesStillCurrent(repoRoot, prep.workItemId, execution);
       out.publishRefusedMessage = scopeStale
         ? QA_RUN_SCOPE_SNAPSHOT_MSG
         : QA_RUN_NO_LONGER_CURRENT_MSG;

@@ -989,7 +989,7 @@ test('R12: rollback and remigrate leaves stale authoritative QA ineffective', ()
     assert.throws(
       () =>
         genesis.validateGovernedStepGateContent(root, 'postmortem', [postRel, closureRel]),
-      /incomplete/i
+      /incomplete|scope or requirements change|not complete for the current scope/i
     );
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
@@ -1177,7 +1177,7 @@ test('R13: legacy pass not re-adopted after governed fail, rollback, and remigra
     }
     assert.throws(
       () => genesis.validateGovernedStepGateContent(root, 'postmortem', [postRel, closureRel]),
-      /incomplete/i
+      /incomplete|scope or requirements change|not complete for the current scope/i
     );
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
