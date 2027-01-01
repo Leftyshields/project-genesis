@@ -8,7 +8,7 @@ Genesis can now track a whole project as a backlog of stories. You approve each 
 - Scoped runs under `.ai/context/genesis/runs/<work_item_id>/` when governance is engaged
 - Legacy single-run workflow under `.ai/context/run_config.json` until you migrate or `start-story`
 - CLI: `node scripts/genesis-state.js` (run with no args for usage)
-- Enter Genesis Mode: `node scripts/genesis-state.js enter` (discovery and resume without replacing existing commands)
+- Enter Genesis Mode: `node scripts/genesis-state.js enter` (shows where the project stands and where to resume; every existing command still works)
 - Nine-step pipeline unchanged; when workflow governance is engaged use `artifact-path <step>` for every step except `execute_plan` and `postmortem` (postmortem returns two scoped paths as JSON)
 
 ## Quick commands
@@ -74,6 +74,6 @@ Example `backlog.json`:
 ## Planned later
 
 - Authenticated multi-creator approvals (D14)
-- Full Project Definition wizard polish (D18 core flow is in `enter`, definition, planning, backlog approve)
+- A fuller guided Project Definition wizard (the core D18 flow already works through `enter`, `definition set`, `planning apply` and `backlog approve`)
 - Reconcile automation (D10 contract)
 - Collective Reflect automation

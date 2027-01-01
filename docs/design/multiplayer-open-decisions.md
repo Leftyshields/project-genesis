@@ -166,7 +166,7 @@ Whether the coding agent talks to Genesis or becomes Genesis.
 
 ## D7. Where shared project context lives
 
-**Status:** RATIFIED (Brian, Dec 31, 2026): (d) with layout under `.genesis/project/`. **OPEN:** multiplayer-only extensions beyond v1 Project Definition paths.
+**Status:** RATIFIED (Brian, Dec 31, 2026): (d) with layout under `.genesis/project/`. **OPEN:** any extra paths multiplayer needs beyond the v1 Project Definition folders.
 
 Where durable multi creator project context is stored in the repo.
 
@@ -200,9 +200,9 @@ R3 (intake) records that creators must understand mode implications and whether 
 
 (b) Keep today's behavior.
 
-**Decision** (ratified by Brian on Dec 31, 2026): Switching in either direction is allowed only at **safe checkpoints** enforced by `mode switch` (refuses during `execute_plan` or in-flight QA). Completed steps are preserved; approvals are not bypassed.
+**Decision** (ratified by Brian on Dec 31, 2026): Switching in either direction is allowed only at **safe checkpoints** enforced by `mode switch` (refused during `execute_plan` or while a QA test run is in progress). Completed steps are kept, and no approval is skipped.
 
-**Safe checkpoint (v1):** work item not halted; not in active `execute_plan`; no incomplete governed QA reservation.
+**Safe checkpoint (v1):** the work item is not halted, is not in `execute_plan`, and has no QA test run in progress.
 
 **Prior recommendation** (ChatGPT's review, accepted by Brian on Dec 30, 2026): (a).
 
