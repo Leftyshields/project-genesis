@@ -591,10 +591,10 @@ const QA_RUN_NO_LONGER_CURRENT_MSG =
   "This QA test run is no longer the current run for this work item. A newer run started or the work item changed, so this result wasn't recorded. Its log is still in its own folder.";
 
 const QA_RUN_SCOPE_SNAPSHOT_MSG =
-  'This test run started under an older scope or requirements snapshot, so its result was not recorded as the current pass. The log is still in its run folder. Run node scripts/genesis-run.js test, then continue.';
+  'This test run started before the latest scope or requirements change, so its result doesn\'t count as the current pass. The log is still in its run folder. Run node scripts/genesis-run.js test, then continue.';
 
 const QA_GOVERNED_RESERVATION_MISSING_MSG =
-  'This test run has no valid scope reservation on disk, so its result was not recorded. Run node scripts/genesis-run.js test, then continue.';
+  'This test run\'s reservation file is missing or damaged, so its result was not recorded. Run node scripts/genesis-run.js test, then continue.';
 
 const QA_ALREADY_RECORDED_MSG =
   "This QA test run's result is already recorded; nothing to finalize.";
