@@ -573,6 +573,7 @@ function assertGovernedTestFinalizeAllowed(repoRoot, prep) {
       throw new Error('Work item revision changed during test run; refused to write qa results');
     }
   }
+  gs.assertGovernedMutationAllowed(repoRoot, { kind: 'test', workItemId: prep.workItemId });
   if (prep.persistedConfigRunId != null) {
     const persisted = gs.readRunConfigCacheBestEffort(repoRoot, prep.workItemId);
     if (
