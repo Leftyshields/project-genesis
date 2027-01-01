@@ -246,6 +246,7 @@ test('governed test finalize allows migrated legacy with no run_id after cache r
     genesis.migrateLegacyRunConfig(root, { work_item_id: 'wi_q' });
     genesis.setActiveWorkItem(root, 'wi_q');
     resetActiveForQaRuns(root, 'wi_q');
+    ensureGovernedStoryCanRunQa(root, 'wi_q');
     const cfg = genesis.scopedRunConfig(root, 'wi_q');
     fs.rmSync(cfg, { force: true });
     finalizeWithoutNpm(root);
@@ -1134,6 +1135,11 @@ function writeLegacyUngovernedQaPass(root) {
   );
 }
 
+function ensureGovernedStoryCanRunQa(root, wiId) {
+  saveApprovedBacklog(root, { stories: [{ work_item_id: wiId, priority: 1 }] });
+  genesis.recordStoryStartApproval(root, wiId, { confirm: 'human', mode: 'interactive' });
+}
+
 function remigrateWorkItem(root, wiId) {
   if (!genesis.stateStorePresent(root)) {
     genesis.initProjectStore(root, { project_id: 'proj_r13' });
@@ -1141,6 +1147,7 @@ function remigrateWorkItem(root, wiId) {
   genesis.migrateLegacyRunConfig(root, { work_item_id: wiId });
   resetActiveForQaRuns(root, wiId);
   genesis.setActiveWorkItem(root, wiId);
+  ensureGovernedStoryCanRunQa(root, wiId);
 }
 
 test('R13: legacy pass not re-adopted after governed fail, rollback, and remigrate', () => {
