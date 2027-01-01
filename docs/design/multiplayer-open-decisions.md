@@ -86,7 +86,7 @@ How a collaborator enters genesis mode in their agent.
 
 **Decision** (ratified by Brian on Dec 31, 2026): Adopt **Enter Genesis Mode** as the single guided entry (`node scripts/genesis-state.js enter`). Every existing command and script keeps working unchanged.
 
-**Narrow exception** (ratified Dec 31, 2026, enforced in Project Definition v1): only `backlog approve` and `approve-start` require an explicit `--confirm human` flag. All other commands are unchanged. `start-story` consumes the recorded start approval and does not take `--confirm`.
+**Narrow exception** (proposed, waiting on Brian's ratification; enforced in Project Definition v1): only `backlog approve` and `approve-start` require an explicit `--confirm human` flag. All other commands are unchanged. `start-story` consumes the recorded start approval and does not take `--confirm`.
 
 **Prior recommendation** (ChatGPT's review, accepted by Brian on Dec 30, 2026): (a).
 

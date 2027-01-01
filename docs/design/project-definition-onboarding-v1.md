@@ -4,7 +4,7 @@ This first version follows Brian's Dec 31, 2026 ratifications of D3, D7, D8 and 
 
 ## Flow
 
-1. **Enter Genesis Mode:** `node scripts/genesis-state.js enter` reports whether the repo is new, in Project Definition, waiting on backlog approval, ready for the next story, all backlog stories complete (Day 2), or resuming an active story.
+1. **Enter Genesis Mode:** `node scripts/genesis-state.js enter` reports whether the repo is new, in Project Definition, waiting on backlog approval, ready for the next story, all backlog stories complete, or resuming an active story.
 2. **Project Definition:** write `definition/*.md` artifacts and optional `planning/*.json`, or apply a combined spec with `planning apply` (merge by default; use `--replace` only when you mean to drop backlog rows, and completed or started stories are never dropped).
 3. **Backlog:** `backlog set` or `planning apply` creates a versioned `backlog.json`. The creator approves it with `backlog approve --confirm human`. This saves a local record and does not verify who ran it.
 4. **Story Development:** unchanged nine-step workflow: `eligible`, `approve-start <wi> --confirm human`, `start-story <wi>` (no `--confirm`), then `genesis-run` steps.
@@ -19,4 +19,4 @@ This first version follows Brian's Dec 31, 2026 ratifications of D3, D7, D8 and 
 
 ## Tests
 
-Behavior lives in `lib/genesis-project-mode.test.js` and `lib/genesis-pr38-review.test.js` (planning validation, backlog merge, resume, approval binding, Day 2 entry).
+Behavior lives in `lib/genesis-project-mode.test.js` and `lib/genesis-pr38-review.test.js` (planning validation, backlog merge, resume, approval binding, backlog complete entry).
