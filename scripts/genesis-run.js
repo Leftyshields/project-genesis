@@ -253,6 +253,7 @@ function validateStepGate(repoRoot, stepName, options = {}) {
       try {
         gs.assertArtifactInActiveScope(repoRoot, artifact.replace(/\\/g, '/'));
       } catch (err) {
+        if (gs.isQaWorkflowRemediationError(err.message)) throw err;
         missing.push(err.message);
       }
     }
@@ -260,6 +261,7 @@ function validateStepGate(repoRoot, stepName, options = {}) {
       try {
         gs.validateGovernedStepGateContent(repoRoot, stepName, artifacts);
       } catch (err) {
+        if (gs.isQaWorkflowRemediationError(err.message)) throw err;
         missing.push(err.message);
       }
     }
@@ -591,6 +593,9 @@ const QA_RUN_NO_LONGER_CURRENT_MSG =
 const QA_RUN_SCOPE_SNAPSHOT_MSG =
   'This test run started under an older scope or requirements snapshot, so its result was not recorded as the current pass. The log is still in its run folder. Run node scripts/genesis-run.js test, then continue.';
 
+const QA_GOVERNED_RESERVATION_MISSING_MSG =
+  'This test run has no valid scope reservation on disk, so its result was not recorded. Run node scripts/genesis-run.js test, then continue.';
+
 const QA_ALREADY_RECORDED_MSG =
   "This QA test run's result is already recorded; nothing to finalize.";
 
@@ -715,32 +720,39 @@ function writeGovernedQaEvidenceResultsHardLink(repoRoot, finalRel, data) {
 
 /**
  * @param {object} gs
- * @param {object} wi
+ * @param {string} repoRoot
  * @param {object} prep
  */
-function qaExecutionWithReserveHashes(gs, repoRoot, prep) {
+function resolveGovernedReservationScope(gs, repoRoot, prep) {
   const ex = prep.qaExecution;
-  if (!ex) return ex;
-  if (
-    ex.approval_binding_hash_at_reserve != null ||
-    ex.requirements_scope_hash_at_reserve != null
-  ) {
-    return ex;
+  if (!ex) {
+    return { ok: false, message: QA_GOVERNED_RESERVATION_MISSING_MSG };
   }
   const meta = gs.readQaReservationMeta(repoRoot, prep.workItemId, ex.executionId);
-  if (!meta) return ex;
-  return {
+  if (!meta || typeof meta.approval_binding_hash_at_reserve !== 'string') {
+    return { ok: false, message: QA_GOVERNED_RESERVATION_MISSING_MSG };
+  }
+  const execution = {
     ...ex,
     approval_binding_hash_at_reserve: meta.approval_binding_hash_at_reserve,
-    requirements_scope_hash_at_reserve: meta.requirements_scope_hash_at_reserve,
+    requirements_scope_hash_at_reserve: meta.requirements_scope_hash_at_reserve ?? null,
+  };
+  return {
+    ok: true,
+    execution,
+    scopeAtQa: {
+      approval_binding_hash_at_qa: meta.approval_binding_hash_at_reserve,
+      requirements_scope_hash_at_qa: meta.requirements_scope_hash_at_reserve ?? null,
+    },
   };
 }
 
 function governedQaMayPublishAuthoritative(gs, repoRoot, wi, prep) {
   if (!prep.governed || !prep.qaExecution) return true;
-  const execution = qaExecutionWithReserveHashes(gs, repoRoot, prep);
-  if (!gs.qaExecutionMatchesWorkItemReservation(wi, execution)) return false;
-  return gs.qaExecutionReserveHashesStillCurrent(repoRoot, prep.workItemId, execution);
+  const resolved = resolveGovernedReservationScope(gs, repoRoot, prep);
+  if (!resolved.ok) return false;
+  if (!gs.qaExecutionMatchesWorkItemReservation(wi, resolved.execution)) return false;
+  return gs.qaExecutionReserveHashesStillCurrent(repoRoot, prep.workItemId, resolved.execution);
 }
 
 /**
@@ -846,16 +858,25 @@ function finalizeRunTests(repoRoot, options, prep, executed) {
   }
   if (prep.governed && prep.qaExecution && prep.evidenceDirRel) {
     const wiNow = gs.readWorkItem(repoRoot, prep.workItemId);
-    const mayPublish = governedQaMayPublishAuthoritative(gs, repoRoot, wiNow, prep);
     const logRel = pathRel(repoRoot, prep.logFile);
     const evidenceResultsRel = path
       .join(prep.evidenceDirRel, 'test_results.json')
       .replace(/\\/g, '/');
+    const resolved = resolveGovernedReservationScope(gs, repoRoot, prep);
+    if (!resolved.ok) {
+      writeGovernedQaFileExclusive(repoRoot, logRel, executed.output);
+      return {
+        exitCode: executed.exitCode,
+        passed: executed.exitCode === 0,
+        results,
+        publishRefused: true,
+        publishRefusedMessage: resolved.message,
+        superseded: true,
+      };
+    }
+    const mayPublish = governedQaMayPublishAuthoritative(gs, repoRoot, wiNow, prep);
     const superseded = !mayPublish;
-    const scopeAtQa = {
-      approval_binding_hash_at_qa: prep.qaExecution.approval_binding_hash_at_reserve,
-      requirements_scope_hash_at_qa: prep.qaExecution.requirements_scope_hash_at_reserve,
-    };
+    const scopeAtQa = resolved.scopeAtQa;
     const executionPayload = {
       ...results,
       execution_id: prep.qaExecution.executionId,
@@ -895,10 +916,9 @@ function finalizeRunTests(repoRoot, options, prep, executed) {
     };
     if (!mayPublish) {
       out.publishRefused = true;
-      const execution = qaExecutionWithReserveHashes(gs, repoRoot, prep);
       const scopeStale =
-        gs.qaExecutionMatchesWorkItemReservation(wiNow, execution) &&
-        !gs.qaExecutionReserveHashesStillCurrent(repoRoot, prep.workItemId, execution);
+        gs.qaExecutionMatchesWorkItemReservation(wiNow, resolved.execution) &&
+        !gs.qaExecutionReserveHashesStillCurrent(repoRoot, prep.workItemId, resolved.execution);
       out.publishRefusedMessage = scopeStale
         ? QA_RUN_SCOPE_SNAPSHOT_MSG
         : QA_RUN_NO_LONGER_CURRENT_MSG;
@@ -1076,6 +1096,8 @@ module.exports = {
   QA_INTERRUPTED_FINALIZE_MSG,
   QA_SUPERSEDED_ALREADY_RECORDED_MSG,
   QA_RUN_SCOPE_SNAPSHOT_MSG,
+  QA_GOVERNED_RESERVATION_MISSING_MSG,
+  resolveGovernedReservationScope,
   getStatus,
   readRunConfig,
   writeRunConfig,

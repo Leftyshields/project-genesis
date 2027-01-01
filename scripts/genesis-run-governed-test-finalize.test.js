@@ -694,9 +694,11 @@ test('R10: finalize refuses missing caller execution id but keeps evidence', () 
       run.finalizeRunTests(root, {}, noId, { exitCode: 0, output: 'orphan\n' })
     );
     assert.strictEqual(out.publishRefused, true);
+    assert.strictEqual(out.publishRefusedMessage, run.QA_GOVERNED_RESERVATION_MISSING_MSG);
     const qaRel = genesis.artifactWritePath(root, 'qa');
     assert.ok(!fs.existsSync(path.join(root, qaRel)));
-    assert.ok(fs.existsSync(path.join(root, prep.evidenceDirRel, 'test_results.json')));
+    assert.ok(fs.existsSync(path.join(root, prep.evidenceDirRel, 'test_run.log')));
+    assert.ok(!fs.existsSync(path.join(root, prep.evidenceDirRel, 'test_results.json')));
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -1010,8 +1012,10 @@ test('R12: hand-deleted qa_latest_generation makes effective QA incomplete and i
     genesis.writeWorkItem(root, wi0);
     const effective = genesis.readEffectiveQaResults(root, 'wi_delgen');
     assert.strictEqual(effective.qa_incomplete, true);
-    const gate = run.validateStepGate(root, 'qa', { requireOrder: false });
-    assert.strictEqual(gate.valid, false);
+    assert.throws(
+      () => run.validateStepGate(root, 'qa', { requireOrder: false }),
+      /not complete for the current scope/
+    );
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

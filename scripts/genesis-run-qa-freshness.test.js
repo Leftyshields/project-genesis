@@ -2,136 +2,27 @@
 
 const fs = require('fs');
 const path = require('path');
-const os = require('os');
 const assert = require('assert');
 const test = require('node:test');
 const { spawnSync } = require('child_process');
 
-const genesis = require('../lib/genesis-test-only-api.js');
-const projectMode = require('../lib/genesis-project-mode.js');
-const run = require('./genesis-run.js');
-const { saveApprovedBacklog } = require('../tests/fixtures/approved-backlog.js');
+const {
+  genesis,
+  projectMode,
+  run,
+  mkdtemp,
+  engageStoryAtQa,
+  installPassingTestPackage,
+  prepLocked,
+  finalizePass,
+  changeRequirements,
+  changeCriteria,
+  reapproveStory,
+  identicalReapprove,
+  runGovernedTestPass,
+} = require('./qa-governed-test-harness.js');
 
 const runCli = path.join(__dirname, 'genesis-run.js');
-
-const STEPS_BEFORE_QA = [
-  'capture',
-  'explore',
-  'design_decisions',
-  'create_plan',
-  'pre_implementation_checklist',
-  'code_review',
-];
-
-function mkdtemp() {
-  return fs.mkdtempSync(path.join(os.tmpdir(), 'pg-qa-fresh-'));
-}
-
-function seedLegacy(root) {
-  fs.mkdirSync(path.join(root, '.ai', 'context'), { recursive: true });
-  fs.writeFileSync(
-    path.join(root, '.ai', 'context', 'run_config.json'),
-    JSON.stringify({
-      run_id: 'run-leg',
-      issue_id: 'EPH-LEG',
-      mode: 'interactive',
-      steps: [{ name: 'postmortem', completed_at: 't', artifacts: [] }],
-    }),
-    'utf-8'
-  );
-}
-
-function resetActiveForQaRuns(root, wiId) {
-  const steps_completed = STEPS_BEFORE_QA.map((name) => ({
-    name,
-    completed_at: '2020-01-01T00:00:00.000Z',
-    artifacts: [],
-    artifact_content_hashes: {},
-    recoverability: 'local',
-  }));
-  genesis.updateWorkItem(root, wiId, (d) => ({
-    ...d,
-    run_id: 'run-fresh',
-    status: 'active',
-    workflow_position: 'qa',
-    delivery_outcome: null,
-    qa_latest_generation: d.qa_latest_generation ?? 0,
-    steps_completed,
-    revision: d.revision + 1,
-  }));
-  genesis.writeRunConfigDerivedCache(root, genesis.readWorkItem(root, wiId), null);
-}
-
-function engageStoryAtQa(root, wiId) {
-  seedLegacy(root);
-  genesis.initProjectStore(root, { project_id: 'proj_qa_fresh' });
-  genesis.migrateLegacyRunConfig(root, { work_item_id: wiId });
-  saveApprovedBacklog(root, { stories: [{ work_item_id: wiId, priority: 1 }] });
-  genesis.recordStoryStartApproval(root, wiId, { confirm: 'human', mode: 'interactive' });
-  genesis.setActiveWorkItem(root, wiId);
-  resetActiveForQaRuns(root, wiId);
-}
-
-function installPassingTestPackage(root) {
-  fs.writeFileSync(
-    path.join(root, 'package.json'),
-    JSON.stringify(
-      {
-        name: 'pg-qa-fresh',
-        version: '1.0.0',
-        private: true,
-        scripts: { test: 'node -e "process.exit(0)"' },
-      },
-      null,
-      2
-    )
-  );
-}
-
-function prepLocked(root, options = { attempt: 1, testCommand: 'npm test' }) {
-  return genesis.withGenesisStoreLock(root, () => run.prepareRunTests(root, options));
-}
-
-function finalizePass(root, prep) {
-  genesis.withGenesisStoreLock(root, () =>
-    run.finalizeRunTests(root, {}, prep, { exitCode: 0, output: 'ok\n' })
-  );
-}
-
-function changeRequirements(root, suffix) {
-  projectMode.setDefinitionArtifact(root, {
-    artifact: 'requirements',
-    text: `# Requirements\n\nChanged scope ${suffix}.\n`,
-  });
-}
-
-function changeCriteria(root, wiId, suffix) {
-  saveApprovedBacklog(root, {
-    stories: [
-      {
-        work_item_id: wiId,
-        priority: 1,
-        acceptance_criteria: [`Criterion ${suffix}`],
-      },
-    ],
-  });
-}
-
-function reapproveStory(root, wiId) {
-  projectMode.recordBacklogApproval(root, { confirm: 'human' });
-  genesis.recordStoryStartApproval(root, wiId, { confirm: 'human', mode: 'interactive' });
-}
-
-function identicalReapprove(root, wiId) {
-  genesis.recordStoryStartApproval(root, wiId, { confirm: 'human', mode: 'interactive' });
-}
-
-function runGovernedTestPass(root) {
-  installPassingTestPackage(root);
-  const prep = prepLocked(root);
-  finalizePass(root, prep);
-  return prep;
-}
 
 test('QA-FRESH-1: pass, requirement change, reapproval blocks qa step until rerun', () => {
   const root = mkdtemp();
@@ -337,6 +228,242 @@ test('QA-FRESH-7: stale runs keep evidence files on disk', () => {
       auth && auth.approval_binding_hash_at_qa,
       'fresh authoritative result should carry scope hashes'
     );
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+function runCliStepCompleteQa(root) {
+  const qaRel = genesis.artifactWritePath(root, 'qa');
+  return spawnSync(process.execPath, [runCli, 'step-complete', 'qa', '--artifacts', qaRel], {
+    cwd: root,
+    encoding: 'utf-8',
+  });
+}
+
+test('QA-MSG-1a: invalidated in-progress QA step-complete cites fresh test not missing file', () => {
+  const root = mkdtemp();
+  try {
+    engageStoryAtQa(root, 'wi_1a');
+    installPassingTestPackage(root);
+    const prep = prepLocked(root);
+    changeRequirements(root, '1a');
+    reapproveStory(root, 'wi_1a');
+    genesis.withGenesisStoreLock(root, () =>
+      run.finalizeRunTests(root, {}, prep, { exitCode: 0, output: 'ok\n' })
+    );
+    const cli = runCliStepCompleteQa(root);
+    assert.notStrictEqual(cli.status, 0);
+    const out = cli.stderr + cli.stdout;
+    assert.strictEqual(out.trim(), genesis.QA_INVALIDATED_RUN_MSG);
+    assert.ok(!/Step gate failed/i.test(out));
+    assert.ok(!/Artifact missing:/i.test(out));
+    assert.ok(!/passing QA run/i.test(out));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('QA-MSG-1b: postmortem after failed rerun points to remediation path', () => {
+  const root = mkdtemp();
+  try {
+    engageStoryAtQa(root, 'wi_1b');
+    installPassingTestPackage(root);
+    const prep1 = prepLocked(root);
+    genesis.withGenesisStoreLock(root, () =>
+      run.finalizeRunTests(root, {}, prep1, { exitCode: 0, output: 'ok\n' })
+    );
+    const qaRel = genesis.artifactWritePath(root, 'qa');
+    genesis.completeGovernedStep(root, {
+      stepName: 'qa',
+      gateArtifacts: [qaRel],
+      skipGateCheck: false,
+    });
+    changeRequirements(root, '1b');
+    reapproveStory(root, 'wi_1b');
+    const prep2 = prepLocked(root);
+    genesis.withGenesisStoreLock(root, () =>
+      run.finalizeRunTests(root, {}, prep2, { exitCode: 1, output: 'fail\n' })
+    );
+    const postRel = genesis.scopedArtifactRel('wi_1b', '.ai/context/postmortem.md');
+    const closureRel = genesis.scopedArtifactRel('wi_1b', '.ai/context/closure_EPH-1B.md');
+    for (const rel of [postRel, closureRel]) {
+      const full = path.join(root, rel);
+      fs.mkdirSync(path.dirname(full), { recursive: true });
+      fs.writeFileSync(full, '# Notes\n\nEnough content for gate.\n', 'utf-8');
+    }
+    assert.throws(
+      () =>
+        genesis.completeGovernedStep(root, {
+          stepName: 'postmortem',
+          gateArtifacts: [postRel, closureRel],
+          skipGateCheck: false,
+        }),
+      new RegExp(genesis.QA_FAILED_REMEDIATION_MSG.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    );
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('QA-MSG-1c: postmortem after failed QA and scope change asks for fresh test', () => {
+  const root = mkdtemp();
+  try {
+    engageStoryAtQa(root, 'wi_1c');
+    installPassingTestPackage(root);
+    const prep = prepLocked(root);
+    genesis.withGenesisStoreLock(root, () =>
+      run.finalizeRunTests(root, {}, prep, { exitCode: 1, output: 'fail\n' })
+    );
+    changeRequirements(root, '1c');
+    reapproveStory(root, 'wi_1c');
+    const postRel = genesis.scopedArtifactRel('wi_1c', '.ai/context/postmortem.md');
+    const closureRel = genesis.scopedArtifactRel('wi_1c', '.ai/context/closure_EPH-1C.md');
+    for (const rel of [postRel, closureRel]) {
+      const full = path.join(root, rel);
+      fs.mkdirSync(path.dirname(full), { recursive: true });
+      fs.writeFileSync(full, '# Notes\n\nEnough content for gate.\n', 'utf-8');
+    }
+    assert.throws(
+      () =>
+        genesis.completeGovernedStep(root, {
+          stepName: 'postmortem',
+          gateArtifacts: [postRel, closureRel],
+          skipGateCheck: false,
+        }),
+      (err) => {
+        assert.match(err.message, /not complete for the current scope/);
+        assert.match(err.message, /node scripts\/genesis-run\.js test/);
+        assert.ok(!/let the newest test run finish/i.test(err.message));
+        return true;
+      }
+    );
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('QA-MSG-1d: mode switch with stale QA cites fresh test', () => {
+  const root = mkdtemp();
+  try {
+    engageStoryAtQa(root, 'wi_1d');
+    runGovernedTestPass(root);
+    changeRequirements(root, '1d');
+    reapproveStory(root, 'wi_1d');
+    const checkpoint = projectMode.assessExecutionModeCheckpoint(root, 'wi_1d');
+    assert.strictEqual(checkpoint.safe, false);
+    assert.strictEqual(checkpoint.reason, genesis.QA_PASS_STALE_MSG);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('QA-MSG-2: legacy pass without hashes blocked after scope change before QA step', () => {
+  const root = mkdtemp();
+  try {
+    engageStoryAtQa(root, 'wi_leg');
+    const qaRel = genesis.scopedArtifactRel('wi_leg', '.ai/context/test_results.json');
+    const qaFull = path.join(root, qaRel);
+    fs.mkdirSync(path.dirname(qaFull), { recursive: true });
+    fs.writeFileSync(
+      qaFull,
+      `${JSON.stringify({ final_passed: true, command: 'npm test' }, null, 2)}\n`,
+      'utf-8'
+    );
+    prepLocked(root);
+    changeRequirements(root, 'leg');
+    reapproveStory(root, 'wi_leg');
+    assert.throws(
+      () =>
+        genesis.completeGovernedStep(root, {
+          stepName: 'qa',
+          gateArtifacts: [genesis.artifactWritePath(root, 'qa')],
+          skipGateCheck: false,
+        }),
+      /latest scope or requirements change/
+    );
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('QA-MSG-2b: legacy pass without hashes with unchanged scope cites pre-tracking message', () => {
+  const root = mkdtemp();
+  try {
+    engageStoryAtQa(root, 'wi_leg_ok');
+    const qaRel = genesis.scopedArtifactRel('wi_leg_ok', '.ai/context/test_results.json');
+    const qaFull = path.join(root, qaRel);
+    fs.mkdirSync(path.dirname(qaFull), { recursive: true });
+    fs.writeFileSync(
+      qaFull,
+      `${JSON.stringify({ final_passed: true, command: 'npm test' }, null, 2)}\n`,
+      'utf-8'
+    );
+    prepLocked(root);
+    assert.throws(
+      () =>
+        genesis.completeGovernedStep(root, {
+          stepName: 'qa',
+          gateArtifacts: [genesis.artifactWritePath(root, 'qa')],
+          skipGateCheck: false,
+        }),
+      new RegExp(genesis.QA_LEGACY_UNTRACKED_MSG.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    );
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('QA-MSG-3: stale finalize reads on-disk reservation when prep omits reserve hashes', () => {
+  const root = mkdtemp();
+  try {
+    engageStoryAtQa(root, 'wi_res');
+    installPassingTestPackage(root);
+    const prep = prepLocked(root);
+    const prepSimulated = {
+      ...prep,
+      qaExecution: {
+        executionId: prep.qaExecution.executionId,
+        generation: prep.qaExecution.generation,
+        workItemId: prep.qaExecution.workItemId,
+        runId: prep.qaExecution.runId,
+        revision: prep.qaExecution.revision,
+        reservedAtRevision: prep.qaExecution.reservedAtRevision,
+      },
+    };
+    changeRequirements(root, 'crossproc');
+    reapproveStory(root, 'wi_res');
+    const out = genesis.withGenesisStoreLock(root, () =>
+      run.finalizeRunTests(root, {}, prepSimulated, { exitCode: 0, output: 'ok\n' })
+    );
+    assert.strictEqual(out.publishRefused, true);
+    assert.strictEqual(out.publishRefusedMessage, run.QA_RUN_SCOPE_SNAPSHOT_MSG);
+    assert.ok(!genesis.readQaResultsJson(root, 'wi_res')?.final_passed);
+    const evidencePath = path.join(root, prep.evidenceDirRel, 'test_results.json');
+    assert.ok(fs.existsSync(evidencePath));
+    const evidence = JSON.parse(fs.readFileSync(evidencePath, 'utf-8'));
+    assert.ok(typeof evidence.approval_binding_hash_at_qa === 'string');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('QA-MSG-3b: finalize refuses when reservation file is missing', () => {
+  const root = mkdtemp();
+  try {
+    engageStoryAtQa(root, 'wi_nores');
+    installPassingTestPackage(root);
+    const prep = prepLocked(root);
+    const metaPath = path.join(root, prep.evidenceDirRel, 'qa_reservation.json');
+    fs.unlinkSync(metaPath);
+    const out = genesis.withGenesisStoreLock(root, () =>
+      run.finalizeRunTests(root, {}, prep, { exitCode: 0, output: 'ok\n' })
+    );
+    assert.strictEqual(out.publishRefused, true);
+    assert.strictEqual(out.publishRefusedMessage, run.QA_GOVERNED_RESERVATION_MISSING_MSG);
+    assert.ok(fs.existsSync(path.join(root, prep.evidenceDirRel, 'test_run.log')));
+    assert.ok(!fs.existsSync(path.join(root, prep.evidenceDirRel, 'test_results.json')));
+    assert.ok(!genesis.readQaResultsJson(root, 'wi_nores'));
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
