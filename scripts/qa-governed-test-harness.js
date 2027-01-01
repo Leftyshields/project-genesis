@@ -36,53 +36,21 @@ function seedLegacy(root) {
   );
 }
 
-function seedLegacyBeforeQaWithUnhashedPass(root, issueId = 'EPH-BUDDY') {
-  fs.mkdirSync(path.join(root, '.ai', 'context'), { recursive: true });
-  const stepsBeforeQa = STEPS_BEFORE_QA.map((name) => ({
-    name,
-    completed_at: '2020-01-01T00:00:00.000Z',
-    artifacts: [],
-  }));
-  fs.writeFileSync(
-    path.join(root, '.ai', 'context', 'run_config.json'),
-    JSON.stringify({
-      run_id: 'run-legacy',
-      issue_id: issueId,
-      mode: 'interactive',
-      steps: stepsBeforeQa,
-    }),
-    'utf-8'
-  );
-  fs.writeFileSync(
-    path.join(root, '.ai', 'context', 'last_capture.md'),
-    `# Issue ID\n${issueId}\n`,
-    'utf-8'
-  );
-  fs.writeFileSync(
-    path.join(root, '.ai', 'context', 'test_results.json'),
-    `${JSON.stringify({ final_passed: true, command: 'npm test' }, null, 2)}\n`,
-    'utf-8'
-  );
-}
-
-function seedLegacyPastQaWithUnhashedPass(root, issueId = 'EPH-PAST') {
-  fs.mkdirSync(path.join(root, '.ai', 'context'), { recursive: true });
-  const steps = [
-    ...STEPS_BEFORE_QA.map((name) => ({
+function seedLegacyWithUnhashedPass(root, options = {}) {
+  const issueId = options.issueId ?? 'EPH-LEG';
+  const runId = options.runId ?? 'run-legacy';
+  const steps =
+    options.steps ??
+    STEPS_BEFORE_QA.map((name) => ({
       name,
       completed_at: '2020-01-01T00:00:00.000Z',
       artifacts: [],
-    })),
-    {
-      name: 'qa',
-      completed_at: '2020-01-01T00:00:00.000Z',
-      artifacts: ['.ai/context/test_results.json'],
-    },
-  ];
+    }));
+  fs.mkdirSync(path.join(root, '.ai', 'context'), { recursive: true });
   fs.writeFileSync(
     path.join(root, '.ai', 'context', 'run_config.json'),
     JSON.stringify({
-      run_id: 'run-past',
+      run_id: runId,
       issue_id: issueId,
       mode: 'interactive',
       steps,
@@ -99,6 +67,53 @@ function seedLegacyPastQaWithUnhashedPass(root, issueId = 'EPH-PAST') {
     `${JSON.stringify({ final_passed: true, command: 'npm test' }, null, 2)}\n`,
     'utf-8'
   );
+}
+
+function seedLegacyBeforeQaWithUnhashedPass(root, issueId = 'EPH-BUDDY') {
+  seedLegacyWithUnhashedPass(root, { issueId });
+}
+
+function seedLegacyPastQaWithUnhashedPass(root, issueId = 'EPH-PAST') {
+  seedLegacyWithUnhashedPass(root, {
+    issueId,
+    runId: 'run-past',
+    steps: [
+      ...STEPS_BEFORE_QA.map((name) => ({
+        name,
+        completed_at: '2020-01-01T00:00:00.000Z',
+        artifacts: [],
+      })),
+      {
+        name: 'qa',
+        completed_at: '2020-01-01T00:00:00.000Z',
+        artifacts: ['.ai/context/test_results.json'],
+      },
+    ],
+  });
+}
+
+function seedLegacyPostmortemCompleteWithUnhashedPass(root, issueId = 'EPH-MIG-DONE') {
+  seedLegacyWithUnhashedPass(root, {
+    issueId,
+    runId: 'run-mig-done',
+    steps: [
+      ...STEPS_BEFORE_QA.map((name) => ({
+        name,
+        completed_at: '2020-01-01T00:00:00.000Z',
+        artifacts: [],
+      })),
+      {
+        name: 'qa',
+        completed_at: '2020-01-01T00:00:00.000Z',
+        artifacts: ['.ai/context/test_results.json'],
+      },
+      {
+        name: 'postmortem',
+        completed_at: '2020-01-01T00:00:00.000Z',
+        artifacts: [],
+      },
+    ],
+  });
 }
 
 function resetActiveForQaRuns(root, wiId, runId) {
@@ -201,6 +216,7 @@ module.exports = {
   mkdtemp,
   seedLegacyBeforeQaWithUnhashedPass,
   seedLegacyPastQaWithUnhashedPass,
+  seedLegacyPostmortemCompleteWithUnhashedPass,
   engageStoryAtQa,
   installPassingTestPackage,
   prepLocked,

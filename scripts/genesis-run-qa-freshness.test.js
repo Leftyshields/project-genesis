@@ -14,6 +14,7 @@ const {
   engageStoryAtQa,
   seedLegacyBeforeQaWithUnhashedPass,
   seedLegacyPastQaWithUnhashedPass,
+  seedLegacyPostmortemCompleteWithUnhashedPass,
   installPassingTestPackage,
   prepLocked,
   finalizePass,
@@ -510,6 +511,23 @@ test('QA-LEG-3: legacy pass past QA step blocks postmortem until fresh hashed ru
       skipGateCheck: false,
     });
     assert.strictEqual(genesis.readWorkItem(root, wiId).status, 'completed');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('QA-LEG-5: migrate legacy postmortem-complete run records delivery succeeded', () => {
+  const root = mkdtemp();
+  try {
+    const wiId = 'wi_mig_done';
+    seedLegacyPostmortemCompleteWithUnhashedPass(root);
+    genesis.initProjectStore(root, { project_id: 'proj_mig_done' });
+    genesis.migrateLegacyRunConfig(root, { work_item_id: wiId });
+    const wi = genesis.readWorkItem(root, wiId);
+    assert.strictEqual(wi.delivery_outcome, 'succeeded');
+    const effective = genesis.readEffectiveQaResults(root, wiId);
+    assert.ok(effective && effective.final_passed && !effective.qa_incomplete);
+    assert.ok((wi.steps_completed || []).some((s) => s.name === 'postmortem'));
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
