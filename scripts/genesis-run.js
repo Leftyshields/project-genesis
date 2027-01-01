@@ -588,6 +588,9 @@ function assertGovernedTestFinalizeAllowed(repoRoot, prep) {
 const QA_RUN_NO_LONGER_CURRENT_MSG =
   "This QA test run is no longer the current run for this work item. A newer run started or the work item changed, so this result wasn't recorded. Its log is still in its own folder.";
 
+const QA_RUN_SCOPE_SNAPSHOT_MSG =
+  'This test run started under an older scope or requirements snapshot, so its result was not recorded as the current pass. The log is still in its run folder. Run node scripts/genesis-run.js test, then continue.';
+
 const QA_ALREADY_RECORDED_MSG =
   "This QA test run's result is already recorded; nothing to finalize.";
 
@@ -715,9 +718,10 @@ function writeGovernedQaEvidenceResultsHardLink(repoRoot, finalRel, data) {
  * @param {object} wi
  * @param {object} prep
  */
-function governedQaMayPublishAuthoritative(gs, wi, prep) {
+function governedQaMayPublishAuthoritative(gs, repoRoot, wi, prep) {
   if (!prep.governed || !prep.qaExecution) return true;
-  return gs.qaExecutionMatchesWorkItemReservation(wi, prep.qaExecution);
+  if (!gs.qaExecutionMatchesWorkItemReservation(wi, prep.qaExecution)) return false;
+  return gs.qaExecutionReserveHashesStillCurrent(repoRoot, prep.workItemId, prep.qaExecution);
 }
 
 /**
@@ -823,12 +827,16 @@ function finalizeRunTests(repoRoot, options, prep, executed) {
   }
   if (prep.governed && prep.qaExecution && prep.evidenceDirRel) {
     const wiNow = gs.readWorkItem(repoRoot, prep.workItemId);
-    const mayPublish = governedQaMayPublishAuthoritative(gs, wiNow, prep);
+    const mayPublish = governedQaMayPublishAuthoritative(gs, repoRoot, wiNow, prep);
     const logRel = pathRel(repoRoot, prep.logFile);
     const evidenceResultsRel = path
       .join(prep.evidenceDirRel, 'test_results.json')
       .replace(/\\/g, '/');
     const superseded = !mayPublish;
+    const scopeAtQa = {
+      approval_binding_hash_at_qa: prep.qaExecution.approval_binding_hash_at_reserve,
+      requirements_scope_hash_at_qa: prep.qaExecution.requirements_scope_hash_at_reserve,
+    };
     const executionPayload = {
       ...results,
       execution_id: prep.qaExecution.executionId,
@@ -836,6 +844,7 @@ function finalizeRunTests(repoRoot, options, prep, executed) {
       work_item_id: prep.workItemId,
       run_id: prep.qaExecution.runId,
       work_item_revision: prep.qaExecution.reservedAtRevision,
+      ...scopeAtQa,
       superseded,
       authoritative: false,
       publish_refused: !mayPublish,
@@ -853,6 +862,7 @@ function finalizeRunTests(repoRoot, options, prep, executed) {
         published_generation: prep.qaExecution.generation,
         work_item_id: prep.workItemId,
         run_id: prep.qaExecution.runId,
+        ...scopeAtQa,
       };
       gs.writeJsonAtomic(repoRoot, path.join(repoRoot, prep.resultsRel), authoritative);
     }
@@ -866,7 +876,12 @@ function finalizeRunTests(repoRoot, options, prep, executed) {
     };
     if (!mayPublish) {
       out.publishRefused = true;
-      out.publishRefusedMessage = QA_RUN_NO_LONGER_CURRENT_MSG;
+      const scopeStale =
+        gs.qaExecutionMatchesWorkItemReservation(wiNow, prep.qaExecution) &&
+        !gs.qaExecutionReserveHashesStillCurrent(repoRoot, prep.workItemId, prep.qaExecution);
+      out.publishRefusedMessage = scopeStale
+        ? QA_RUN_SCOPE_SNAPSHOT_MSG
+        : QA_RUN_NO_LONGER_CURRENT_MSG;
     }
     return out;
   }
@@ -1040,6 +1055,7 @@ module.exports = {
   QA_ALREADY_RECORDED_MSG,
   QA_INTERRUPTED_FINALIZE_MSG,
   QA_SUPERSEDED_ALREADY_RECORDED_MSG,
+  QA_RUN_SCOPE_SNAPSHOT_MSG,
   getStatus,
   readRunConfig,
   writeRunConfig,

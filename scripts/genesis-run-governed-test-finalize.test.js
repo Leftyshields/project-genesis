@@ -775,7 +775,7 @@ test('R11: publication refused when both qa reservation fields cleared on work i
       qa_latest_generation: undefined,
     });
     const wi = genesis.readWorkItem(root, 'wi_pub_both');
-    assert.strictEqual(run.governedQaMayPublishAuthoritative(genesis, wi, prep), false);
+    assert.strictEqual(run.governedQaMayPublishAuthoritative(genesis, root, wi, prep), false);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -789,7 +789,7 @@ test('R11: publication refused when only qa_execution_id cleared', () => {
     const wi0 = genesis.readWorkItem(root, 'wi_pub_id');
     genesis.writeWorkItem(root, { ...wi0, qa_execution_id: null });
     const wi = genesis.readWorkItem(root, 'wi_pub_id');
-    assert.strictEqual(run.governedQaMayPublishAuthoritative(genesis, wi, prep), false);
+    assert.strictEqual(run.governedQaMayPublishAuthoritative(genesis, root, wi, prep), false);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -804,7 +804,7 @@ test('R11: publication refused when only qa_latest_generation cleared', () => {
     delete wi0.qa_latest_generation;
     genesis.writeWorkItem(root, wi0);
     const wi = genesis.readWorkItem(root, 'wi_pub_gen');
-    assert.strictEqual(run.governedQaMayPublishAuthoritative(genesis, wi, prep), false);
+    assert.strictEqual(run.governedQaMayPublishAuthoritative(genesis, root, wi, prep), false);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -818,11 +818,11 @@ test('R11: publication refused on generation mismatch', () => {
     const prep2 = prepLocked(root, { attempt: 2 });
     const wi = genesis.readWorkItem(root, 'wi_pub_gm');
     assert.strictEqual(
-      run.governedQaMayPublishAuthoritative(genesis, wi, prep1),
+      run.governedQaMayPublishAuthoritative(genesis, root, wi, prep1),
       false
     );
     assert.strictEqual(
-      run.governedQaMayPublishAuthoritative(genesis, wi, prep2),
+      run.governedQaMayPublishAuthoritative(genesis, root, wi, prep2),
       true
     );
   } finally {
@@ -841,7 +841,7 @@ test('R11: publication refused on execution id mismatch', () => {
       qa_execution_id: '00000000-0000-4000-8000-000000000001',
     });
     const wiBad = genesis.readWorkItem(root, 'wi_pub_im');
-    assert.strictEqual(run.governedQaMayPublishAuthoritative(genesis, wiBad, prep), false);
+    assert.strictEqual(run.governedQaMayPublishAuthoritative(genesis, root, wiBad, prep), false);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
