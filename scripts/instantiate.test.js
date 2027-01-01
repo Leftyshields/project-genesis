@@ -499,12 +499,8 @@ test('instantiate.sh cp fallback succeeds when last loop entry is skipped', () =
 
 function assertFreshInstallPlanningMutations(targetDir, label) {
   assert.ok(
-    !fs.existsSync(path.join(targetDir, 'lib', 'genesis-test-hooks.js')),
-    `${label}: test hooks must not be copied`
-  );
-  assert.ok(
-    !fs.existsSync(path.join(targetDir, 'lib', 'genesis-test-only-api.js')),
-    `${label}: test-only API must not be copied`
+    fs.existsSync(path.join(targetDir, 'lib', 'genesis-test-only-api.js')),
+    `${label}: test API copied for npm test`
   );
   const scriptPath = path.join(targetDir, '.planning-mutations-check.js');
   fs.writeFileSync(
@@ -529,22 +525,27 @@ console.log('planning-mutations-ok');
   assert.match(out, /planning-mutations-ok/);
 }
 
-test('instantiate.sh rsync install supports definition set and requirement add', () => {
-  const targetDir = mkdtemp('pg-instantiate-plan-rsync-');
+test('instantiate.sh rsync verified install runs npm test', () => {
+  const targetDir = mkdtemp('pg-instantiate-verify-rsync-');
   try {
-    runInstantiate(repoRoot, targetDir, '--no-verify');
+    runInstantiate(repoRoot, targetDir, '');
     assertFreshInstallPlanningMutations(targetDir, 'rsync');
   } finally {
     fs.rmSync(targetDir, { recursive: true, force: true });
   }
 });
 
-test('instantiate.sh cp fallback supports definition set and requirement add', () => {
-  const targetDir = mkdtemp('pg-instantiate-plan-cp-');
+test('instantiate.sh cp fallback verified install runs npm test', () => {
+  const targetDir = mkdtemp('pg-instantiate-verify-cp-');
   let binDir;
   try {
     const cpMeta = runInstantiate(repoRoot, targetDir, '--no-verify', { cpFallback: true });
     binDir = cpMeta.binDir;
+    execSync('sh scripts/verify-genesis.sh', {
+      cwd: targetDir,
+      encoding: 'utf-8',
+      stdio: 'pipe',
+    });
     assertFreshInstallPlanningMutations(targetDir, 'cp');
   } finally {
     fs.rmSync(targetDir, { recursive: true, force: true });
