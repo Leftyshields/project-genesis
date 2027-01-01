@@ -497,6 +497,61 @@ test('instantiate.sh cp fallback succeeds when last loop entry is skipped', () =
   }
 });
 
+function assertFreshInstallPlanningMutations(targetDir, label) {
+  assert.ok(
+    !fs.existsSync(path.join(targetDir, 'lib', 'genesis-test-hooks.js')),
+    `${label}: test hooks must not be copied`
+  );
+  assert.ok(
+    !fs.existsSync(path.join(targetDir, 'lib', 'genesis-test-only-api.js')),
+    `${label}: test-only API must not be copied`
+  );
+  const scriptPath = path.join(targetDir, '.planning-mutations-check.js');
+  fs.writeFileSync(
+    scriptPath,
+    `'use strict';
+const pm = require('./lib/genesis-project-mode.js');
+const g = require('./lib/genesis-state.js');
+const root = process.cwd();
+g.initProjectStore(root, { project_id: 'inst_plan' });
+g.createWorkItem(root, { work_item_id: 'wi_inst', work_item_type: 'story' });
+pm.setDefinitionArtifact(root, { artifact: 'requirements', text: '# Requirements\\n\\nInstalled base.\\n' });
+pm.addRequirementAfterLaunch(root, { text: 'Installed follow-up requirement' });
+console.log('planning-mutations-ok');
+`,
+    'utf-8'
+  );
+  const out = execSync(`node "${scriptPath}"`, {
+    cwd: targetDir,
+    encoding: 'utf-8',
+    stdio: 'pipe',
+  });
+  assert.match(out, /planning-mutations-ok/);
+}
+
+test('instantiate.sh rsync install supports definition set and requirement add', () => {
+  const targetDir = mkdtemp('pg-instantiate-plan-rsync-');
+  try {
+    runInstantiate(repoRoot, targetDir, '--no-verify');
+    assertFreshInstallPlanningMutations(targetDir, 'rsync');
+  } finally {
+    fs.rmSync(targetDir, { recursive: true, force: true });
+  }
+});
+
+test('instantiate.sh cp fallback supports definition set and requirement add', () => {
+  const targetDir = mkdtemp('pg-instantiate-plan-cp-');
+  let binDir;
+  try {
+    const cpMeta = runInstantiate(repoRoot, targetDir, '--no-verify', { cpFallback: true });
+    binDir = cpMeta.binDir;
+    assertFreshInstallPlanningMutations(targetDir, 'cp');
+  } finally {
+    fs.rmSync(targetDir, { recursive: true, force: true });
+    if (binDir) fs.rmSync(binDir, { recursive: true, force: true });
+  }
+});
+
 test('instantiate.sh cp fallback with empty docs directory', () => {
   const sourceDir = buildDesignExcludeFixture();
   fs.rmSync(path.join(sourceDir, 'docs'), { recursive: true, force: true });

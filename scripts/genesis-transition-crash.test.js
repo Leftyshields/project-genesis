@@ -5,7 +5,7 @@ const path = require('path');
 const os = require('os');
 const assert = require('assert');
 const test = require('node:test');
-const genesis = require('../lib/genesis-state.js');
+const genesis = require('../lib/genesis-test-only-api.js');
 
 const { saveApprovedBacklog } = require('../tests/fixtures/approved-backlog.js');
 const { initRun, stepComplete } = require('./genesis-run.js');

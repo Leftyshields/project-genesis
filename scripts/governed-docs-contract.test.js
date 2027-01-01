@@ -72,7 +72,7 @@ test('every artifact-path step named in docs succeeds under governance', () => {
   }
 
   const root = mkdtemp();
-  const genesis = require('../lib/genesis-state.js');
+  const genesis = require('../lib/genesis-test-only-api.js');
   try {
     run(['init-project', '--project-id', 'doc_app'], root);
     run(

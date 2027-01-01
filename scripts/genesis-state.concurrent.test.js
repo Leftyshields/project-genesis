@@ -7,7 +7,7 @@ const assert = require('assert');
 const test = require('node:test');
 const { fork } = require('child_process');
 
-const genesis = require('../lib/genesis-state.js');
+const genesis = require('../lib/genesis-test-only-api.js');
 
 function mkdtemp() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'pg-gstate-conc-'));
@@ -21,7 +21,8 @@ test('concurrent updateWorkItem via child_process fork', async () => {
 
   fs.writeFileSync(
     helper,
-  `const genesis = require(${JSON.stringify(path.join(__dirname, '..', 'lib', 'genesis-state.js'))});
+  `globalThis.__GENESIS_TEST_HARNESS = true;
+const genesis = require(${JSON.stringify(path.join(__dirname, '..', 'lib', 'genesis-test-only-api.js'))});
 const root = process.argv[2];
 for (let i = 0; i < 8; i += 1) {
   genesis.updateWorkItem(root, 'wi_conc', (doc) => ({

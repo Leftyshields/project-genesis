@@ -110,6 +110,7 @@ if command -v rsync >/dev/null 2>&1; then
     --exclude='/.genesis/project/' \
     --exclude='/.github/' \
     --exclude='/lib/genesis-test-hooks.js' \
+    --exclude='/lib/genesis-test-only-api.js' \
     "$SOURCE/" "$TARGET/"
 else
   # Fallback: copy top level, skipping docs/design (never copy then delete in target)
@@ -127,6 +128,22 @@ else
         done
       elif [ "$name" = ".github" ]; then
         continue
+      elif [ "$name" = "lib" ]; then
+        mkdir -p "$TARGET/lib"
+        for libitem in "$SOURCE/lib"/*; do
+          [ -e "$libitem" ] || continue
+          libname=$(basename "$libitem")
+          [ "$libname" = "genesis-test-hooks.js" ] && continue
+          [ "$libname" = "genesis-test-only-api.js" ] && continue
+          cp -r "$libitem" "$TARGET/lib/"
+        done
+        for libitem in "$SOURCE/lib"/.*; do
+          [ -e "$libitem" ] || continue
+          libname=$(basename "$libitem")
+          [ "$libname" = "." ] && continue
+          [ "$libname" = ".." ] && continue
+          cp -r "$libitem" "$TARGET/lib/"
+        done
       elif [ "$name" = "docs" ]; then
         mkdir -p "$TARGET/docs"
         for docitem in "$SOURCE/docs"/*; do
